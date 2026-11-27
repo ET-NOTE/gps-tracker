@@ -28,7 +28,7 @@ export function ContractTerms({contract,onClose}) {
 export default function RentalContractDetails({contract,now,assignedVehicle,links,inspectionLinks,reconfirm=false}) {
   const recipient=driverLabel(contract);
   return <div className="rental-detail"><div className="rental-detail-top">
-        <div className="rental-contract-car"><span aria-hidden="true"><CarImage deviceId={assignedVehicle?.device_id} version={assignedVehicle?.device_id&&assignedVehicle.car_image_url} fallback={<Icon name="car" size={24}/>}/></span>
+        <div className="rental-contract-car"><span aria-hidden="true"><CarImage deviceId={assignedVehicle?.device_id} version={assignedVehicle?.device_id&&assignedVehicle.car_image_url}/></span>
           <div><h3>{carLabel(contract)}</h3>{(assignedVehicle?.car_model||contract.rental_terms?.requested_model)&&<small>{assignedVehicle?.car_model||contract.rental_terms.requested_model}</small>}</div>
         </div><StageBadge contract={contract} now={now}/></div>
         <RecordFields rows={[['계약 고객',contract.renter_name],['실운전자',recipient],['운전자 면허',contract.rental_terms?.license_checked?'확인 완료':'확인 전'],

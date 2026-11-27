@@ -90,7 +90,7 @@ export default function FleetLive({devices, initialId, onRefresh}) {
       <ul>{rows.map(d=>{
         const state=mockup?runState(d,now):locationState(d,now);
         const detail=mockup?[manager(d),reception(d,now)]:[d.department,d.has_primary_terminal ? terminalName(d) : '연결 단말기 없음'];
-        return <li key={d.id}><button type="button" aria-pressed={d===selected} onClick={()=>select(d)}><span className="fleet-live-thumb" aria-hidden="true"><CarImage vehicleId={d.fleet_vehicle_id} deviceId={d.source_device_id||d.id} version={d.car_image_url} fallback={<Icon name="car" size={18}/>}/></span><strong>{corporateVehicleName(d)}</strong><small>{detail.filter(Boolean).join(' · ')}</small><span data-state={state}>{(mockup?runLabels:labels)[state]}</span></button></li>;
+        return <li key={d.id}><button type="button" aria-pressed={d===selected} onClick={()=>select(d)}><span className="fleet-live-thumb" aria-hidden="true"><CarImage vehicleId={d.fleet_vehicle_id} deviceId={d.source_device_id||d.id} version={d.car_image_url}/></span><strong>{corporateVehicleName(d)}</strong><small>{detail.filter(Boolean).join(' · ')}</small><span data-state={state}>{(mockup?runLabels:labels)[state]}</span></button></li>;
       })}</ul>
       {!rows.length&&<BusinessEmpty compact title="조회된 차량이 없습니다."/>}
       {mockup&&lastSeen&&<p className="fleet-live-last-seen">마지막 수신 {kstDateTime(new Date(lastSeen).toISOString()).slice(11)}</p>}

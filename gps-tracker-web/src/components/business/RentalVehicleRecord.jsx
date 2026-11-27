@@ -4,7 +4,6 @@ import { contractStage, isIncident, repairNames, workState } from '../../lib/ren
 import { matchesVehicle } from '../../lib/rentalInventory';
 import CarImage from '../CarImage';
 import Icon from '../Icon';
-import sedan from '../entry/login-vehicle.png';
 import { BusinessButton, useBusinessVehicle } from './BusinessWorkspace';
 import RentalAssetEditor from './RentalAssets';
 import { WorkEditor } from './RentalFleetWork';
@@ -27,7 +26,7 @@ export default function RentalVehicleRecord({ row, contracts, work, now, vehicle
     <div className="rental-vehicle-hero">
       <div><strong>{label}</strong><small>{device.car_model}</small></div>
       <span className="rfl-badge" data-tone={state.code}>{state.label}</span>
-      <CarImage deviceId={device.device_id} version={device.terminal?.car_image_url} fallback={<img src={sedan} alt=""/>}/>
+      <CarImage deviceId={device.device_id} version={device.terminal?.car_image_url} model={device.model}/>
     </div>
     <section><h3>차량 정보</h3><RecordFields rows={[
       ['차종 등급',className],['소속 지점',branch],['누적 거리',profile.odometer_km != null ? profile.odometer_km.toLocaleString() + ' km' : null],

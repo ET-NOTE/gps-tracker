@@ -35,7 +35,7 @@ export default function RentalStageTable({stage, rows, now, balances, devices, c
   function cells(c) {
     const name=c.license_plate || c.device_name || '차량 미배정', balance=balances.get(c.id);
     const vehicle=devices.find(d=>d.id===c.device_id);
-    const vehicleCell=<span className="rental-row-car">{vehicle && <CarImage deviceId={vehicle.id} version={vehicle.car_image_url} fallback={<Icon name="car" size={22}/>}/>}<span>{name}<small>{c.rental_terms?.requested_model}</small></span></span>;
+    const vehicleCell=<span className="rental-row-car">{vehicle ? <CarImage deviceId={vehicle.id} version={vehicle.car_image_url} model={vehicle.car_model}/> : <CarImage unassigned/>}<span>{name}<small>{c.rental_terms?.requested_model}</small></span></span>;
     const head=[<><button className="rental-record-link" onClick={()=>onDetail(c)}>R-{c.id}</button><small>{c.rental_terms?.channel}</small></>,
       <>{c.renter_name}<small>{c.rental_terms?.driver_name && c.rental_terms.driver_name!==c.renter_name ? '운전자 '+c.rental_terms.driver_name : c.renter_phone}</small></>, vehicleCell];
     const period=<>{kstDateTime(c.starts_at)}<small>~ {kstDateTime(c.ends_at)}</small></>;

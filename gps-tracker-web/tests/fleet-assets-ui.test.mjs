@@ -39,6 +39,7 @@ async function mount(t,{manage=true,phone=false,data=vehicles,devices=[],saveVeh
   Modal:({children,footer,title,onClose})=>React.createElement('section',{role:'dialog','aria-label':title},onClose&&React.createElement('button',{'aria-label':'창 닫기',onClick:onClose}),children,footer),
   FormField:tag('label'),Input:tag('input'),Select:tag('select'),Textarea:tag('textarea'),Button:tag('button')};
  const real={'react':React,'react/jsx-runtime':jsx,'../../lib/fleetAssetFilters':filters,'../../lib/fleetAssets':assetsLib,
+  '../../lib/carCatalog':{carCatalog:{'현대':['그랜저']},joinModel:(b,m)=>(b&&m?b+' '+m:(m||''))},
   '../../useCorporatePhone':{default:()=>phone},
   '../../lib/mockupHidden':{hideOutsideMockup:mockupHidden},
   './FleetBatchBindings':{default:()=>React.createElement('button',{},'단말기 일괄 연결')},
@@ -377,6 +378,8 @@ test('vehicle detail survives edit cancellation and saving, and uses the refresh
  assert.equal(r.root.findAllByProps({role:'dialog'}).length,0);
  assert.equal(detailDrawers(r)[0],drawer);
  await open();
+ const brandPicker=r.root.findAll(n=>n.type==='select'&&Array.isArray(n.props.children)&&n.props.children.some(c=>c&&c.props&&c.props.value==='__other'))[0];
+ await act(async()=>brandPicker.props.onChange({target:{value:'__other'}}));
  const type=r.root.find(n=>n.type==='input'&&n.props.maxLength===120&&!n.props.required);
  await act(async()=>type.props.onChange({target:{value:'테스트 차종'}}));
  await act(async()=>r.root.findByType('form').props.onSubmit({preventDefault(){}}));
