@@ -39,6 +39,7 @@ async function mount(t,{manage=true,phone=false,data=vehicles,devices=[],saveVeh
   Modal:({children,footer,title,onClose})=>React.createElement('section',{role:'dialog','aria-label':title},onClose&&React.createElement('button',{'aria-label':'창 닫기',onClick:onClose}),children,footer),
   FormField:tag('label'),Input:tag('input'),Select:tag('select'),Textarea:tag('textarea'),Button:tag('button')};
  const real={'react':React,'react/jsx-runtime':jsx,'../../lib/fleetAssetFilters':filters,'../../lib/fleetAssets':assetsLib,
+  '../../lib/carPhoto':{carPhotoUrl:()=>null},
   '../../lib/carCatalog':{carCatalog:{'현대':['그랜저']},joinModel:(b,m)=>(b&&m?b+' '+m:(m||''))},
   '../../useCorporatePhone':{default:()=>phone},
   '../../lib/mockupHidden':{hideOutsideMockup:mockupHidden},

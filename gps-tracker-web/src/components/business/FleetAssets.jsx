@@ -11,6 +11,7 @@ import {downloadReport} from '../../lib/downloadReport';
 import BusinessDrawer from './BusinessDrawer';
 import {fleetDistance} from '../../lib/corporateOverview';
 import { carCatalog, joinModel } from '../../lib/carCatalog';
+import { carPhotoUrl } from '../../lib/carPhoto';
 // The stored car_model is "브랜드 모델"; these split it back for the two pickers.
 const brandOf=model=>Object.keys(carCatalog).find(b=>String(model||'').startsWith(b+' '))||(model&&!Object.keys(carCatalog).some(b=>String(model).startsWith(b))&&String(model).trim()?'__other':'')||'';
 const modelOf=model=>{const b=Object.keys(carCatalog).find(x=>String(model||'').startsWith(x+' '));return b?String(model).slice(b.length+1):'';};
@@ -320,7 +321,7 @@ export function FleetAssetDetail({asset,devices,onClose,onChanged,onMap,meta,onR
     {tab==='status'&&<>
       <div className="fleet-vehicle-status-scroll">
         <div className="fleet-vehicle-hero">
-          <div className="fleet-vehicle-hero-image"><CarImage vehicleId={asset.id} version={asset.profile?.car_image_url} model={asset.car_model} alt={asset.car_model||'등록 차량'}/></div>
+          <div className="fleet-vehicle-hero-image"><CarImage vehicleId={asset.id} version={asset.profile?.car_image_url} model={asset.car_model} alt={asset.car_model||'등록 차량'}/>{!asset.profile?.car_image_url&&carPhotoUrl(asset.car_model)&&<small className="fleet-photo-credit">사진: Wikimedia Commons (CC BY-SA 4.0 또는 CC0)</small>}</div>
           <dl><div><dt>이번 달 운행거리</dt><dd>{Number.isFinite(monthDistance)?(monthDistance/1000).toLocaleString('ko-KR',{maximumFractionDigits:1}):'—'}{Number.isFinite(monthDistance)&&<small> km</small>}</dd></div>
           <div><dt>누적거리</dt><dd>{assetOdometer(asset)?.toLocaleString()??'미등록'}{assetOdometer(asset)!=null&&<small> km</small>}</dd></div></dl>
         </div>
