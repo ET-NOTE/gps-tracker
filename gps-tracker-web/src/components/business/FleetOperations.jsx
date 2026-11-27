@@ -120,7 +120,7 @@ export default function FleetOperations({mode,assets,devices,departments,staff,c
     })}</div>:<div className="fleet-care-grid">{schedules.map(({asset,key,label,date})=><article className="fleet-care-card" key={asset.id+'-'+key}>
       <button type="button" className="fleet-care-card-open" aria-label={fleetAssetLabel(asset)+' '+label+' 일정 상세'} onClick={()=>setDetail({assetId:asset.id,key})}/>
       <header><time dateTime={date||undefined}><Icon name="calendar" size={15}/>{date?(deskOps?dotDay(date):date):'일정 미등록'}</time>{date&&<span className={'business-badge '+(date<today?'urgent':'info')}>{date<today?'기한 경과':'예정'}</span>}</header>
-      <div className="fleet-care-vehicle"><CarImage vehicleId={asset.id} version={asset.profile?.car_image_url}/>
+      <div className="fleet-care-vehicle"><CarImage vehicleId={asset.id} version={asset.profile?.car_image_url} model={asset.car_model}/>
         <div><strong>{fleetAssetLabel(asset)}</strong>{(asset.car_model||asset.department)&&<small>{[asset.car_model,asset.department].filter(Boolean).join(' · ')}</small>}</div></div>
       <h3>{label}</h3><p className="fleet-care-hint">{careHints[key]}</p>
       <footer><button type="button" className="business-button" onClick={()=>canManage?editSchedule(asset,key):openDetail(asset.id)}>{canManage?(date?'수정':'일정 등록'):'차량 상세'}</button>

@@ -63,7 +63,7 @@ export default function FleetAssetMedia({asset,onChanged}) {
       <header><h3>대표 사진</h3>
         {access.manage_vehicles&&<FilePicker label={photo?'사진 변경':'사진 등록'} accept="image/jpeg,image/png,image/webp" hintId={photoHint} disabled={busy} onFile={uploadPhoto}/>}
       </header>
-      {photo?<div className="fleet-media-photo"><CarImage vehicleId={asset.id} version={photo} alt={`${asset.name||'차량'} 대표 사진`}/></div>:
+      {photo?<div className="fleet-media-photo"><CarImage vehicleId={asset.id} version={photo} model={asset.car_model} alt={`${asset.name||'차량'} 대표 사진`}/></div>:
         <div className="fleet-media-empty"><Icon name="cam" size={23}/><span>등록된 사진이 없습니다.</span></div>}
       {access.manage_vehicles&&<p id={photoHint} className="fleet-media-hint">JPG, PNG, WebP · 최대 5MB</p>}
     </section>
