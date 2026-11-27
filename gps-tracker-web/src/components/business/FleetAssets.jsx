@@ -148,7 +148,7 @@ export function FleetAssets({assets,devices,onChanged,onMap,meta={},onReport,onR
     <DirectoryLayout sidebar={<DirectoryGroups title="차량 그룹" aria-label="차량 그룹 조회" items={groupItems} value={group} onChange={setGroup} action={groupButton}/>}>
     <div className="fleet-assets-content">
     <section className="fleet-assets-ledger" aria-label="차량 목록">
-      <header className="fleet-assets-table-heading"><h2>{groupItems.find(item=>item.id===group)?.label||'차량 목록'}<small>{rows.length}대</small></h2><span className="fleet-assets-hint">행을 누르면 차량 상세가 열립니다.</span>{!mockup&&<select className="fleet-assets-sort" aria-label="등록 차량 정렬" value={sort} onChange={e=>setSort(e.target.value)}>{sortOptions}</select>}</header>
+      <header className="fleet-assets-table-heading"><h2>{groupItems.find(item=>item.id===group)?.label||'차량 목록'}<small>{rows.length}대</small></h2><span className="fleet-assets-hint">행을 누르면 차량 상세가 열립니다.</span>{rows.some(v=>!v.profile?.car_image_url&&carPhotoUrl(v.car_model))&&<small className="fleet-photo-credit">차량 사진: Wikimedia Commons (CC BY-SA 4.0 또는 CC0)</small>}{!mockup&&<select className="fleet-assets-sort" aria-label="등록 차량 정렬" value={sort} onChange={e=>setSort(e.target.value)}>{sortOptions}</select>}</header>
       {mobile?<>
       <div className="fleet-mobile-table-scroll" role="region" aria-label="차량 목록 · 좌우 스크롤" tabIndex={0}><div className="fleet-mobile-vehicle-columns" aria-hidden="true"><span>차량</span><span>운영 상태</span><span>단말기</span><span>계기판 거리</span></div><ul className="mobile-fleet-rows">{rows.map(v=>{
         const distance=assetOdometer(v),manager=staff.find(s=>s.id===v.manager_staff_id)?.name;
