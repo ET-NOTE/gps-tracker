@@ -50,6 +50,9 @@ pub fn spawn_worker(pool: PgPool) {
             if let Err(e) = run_rental_overdue_alerts(&pool).await {
                 tracing::warn!("rental_overdue_alerts: {e}");
             }
+            if let Err(e) = run_rental_contract_dispatch_alerts(&pool).await {
+                tracing::warn!("rental_contract_dispatch_alerts: {e}");
+            }
         }
     });
     tracing::info!(
@@ -249,6 +252,56 @@ async fn auto_transition_status(db: &PgPool) -> anyhow::Result<()> {
     .rows_affected();
     if n1 + n2 + n3 + r1 + r2 > 0 {
         tracing::info!("auto-status: reservations {n1}/{n2}/{n3}, rentals {r1}/{r2}");
+    }
+    Ok(())
+}
+
+// 계약 등록(draft/active 최초)과 출고(active 최초)를 계약당 한 번씩 owner에게 알린다.
+// 마이그레이션 0138이 기존 계약의 표시를 채워 두어 배포 직후 과거 계약이 한꺼번에 알려지지 않는다.
+async fn run_rental_contract_dispatch_alerts(db: &PgPool) -> anyhow::Result<()> {
+    #[derive(sqlx::FromRow)]
+    struct Row {
+        id: i64,
+        user_id: i64,
+        device_id: i64,
+        renter_name: String,
+    }
+    let contracts: Vec<Row> = sqlx::query_as(
+        r#"SELECT r.id, r.user_id, r.device_id, r.renter_name
+             FROM rental_contracts r
+            WHERE r.contract_alerted_at IS NULL AND r.status IN ('draft','active')
+              AND r.device_id IS NOT NULL
+              AND NOT EXISTS (SELECT 1 FROM privacy_account_controls c WHERE c.user_id=r.user_id AND c.restricted)"#,
+    )
+    .fetch_all(db)
+    .await?;
+    for r in contracts {
+        let data = json!({"type": "rental_contract", "contract_id": r.id, "device_id": r.device_id, "renter_name": r.renter_name});
+        let mut tx = db.begin().await?;
+        sqlx::query(r#"INSERT INTO events (device_id, user_id, occurred_at, kind, data) VALUES ($1, $2, NOW(), 'rental_contract', $3)"#)
+            .bind(r.device_id).bind(r.user_id).bind(&data).execute(&mut *tx).await?;
+        sqlx::query("UPDATE rental_contracts SET contract_alerted_at = NOW() WHERE id = $1")
+            .bind(r.id).execute(&mut *tx).await?;
+        tx.commit().await?;
+    }
+
+    let dispatched: Vec<Row> = sqlx::query_as(
+        r#"SELECT r.id, r.user_id, r.device_id, r.renter_name
+             FROM rental_contracts r
+            WHERE r.dispatch_alerted_at IS NULL AND r.status = 'active'
+              AND r.device_id IS NOT NULL
+              AND NOT EXISTS (SELECT 1 FROM privacy_account_controls c WHERE c.user_id=r.user_id AND c.restricted)"#,
+    )
+    .fetch_all(db)
+    .await?;
+    for r in dispatched {
+        let data = json!({"type": "rental_dispatch", "contract_id": r.id, "device_id": r.device_id, "renter_name": r.renter_name});
+        let mut tx = db.begin().await?;
+        sqlx::query(r#"INSERT INTO events (device_id, user_id, occurred_at, kind, data) VALUES ($1, $2, NOW(), 'rental_dispatch', $3)"#)
+            .bind(r.device_id).bind(r.user_id).bind(&data).execute(&mut *tx).await?;
+        sqlx::query("UPDATE rental_contracts SET dispatch_alerted_at = NOW() WHERE id = $1")
+            .bind(r.id).execute(&mut *tx).await?;
+        tx.commit().await?;
     }
     Ok(())
 }

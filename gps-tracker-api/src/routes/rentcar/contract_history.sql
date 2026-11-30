@@ -2,14 +2,14 @@
 -- inherits its own active branch and explicitly assigned dispatch/service rights.
 WITH access AS (
     SELECT c.id, c.user_id=$1 AS is_owner,
-           c.user_id=$1 OR 'service_read'=ANY(g.permissions) AS service_read
+           c.user_id=$1 OR 'return'=ANY(g.permissions) AS service_read
     FROM rental_contracts c
     JOIN users o ON o.id=c.user_id AND gps_owner_service(o,'rentcar')
     LEFT JOIN rental_staff t ON t.owner_id=c.user_id AND t.account_id=$1 AND t.active
     LEFT JOIN rental_staff_groups g ON g.owner_id=t.owner_id AND g.id=t.group_id
     LEFT JOIN rental_branches b ON b.owner_id=t.owner_id AND b.id=t.branch_id
     WHERE c.id=$2 AND (c.user_id=$1 OR
-        ('dispatch_read'=ANY(g.permissions) AND b.name IN(c.pickup_location,c.return_location)))
+        ('contracts'=ANY(g.permissions) AND b.name IN(c.pickup_location,c.return_location)))
 )
 SELECT COALESCE(jsonb_agg(jsonb_build_object(
     'id',e.id,'event_kind',e.event_kind,'occurred_at',e.occurred_at,

@@ -23,7 +23,6 @@ use std::{
 };
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
-    net::UnixStream,
     process::Command,
     sync::{OnceCell, Semaphore},
 };
@@ -214,7 +213,15 @@ pub async fn render(pdf: &[u8], page: u32) -> Result<Normalized, PdfError> {
 /// One request to the separate renderer service. The service starts one renderer for this
 /// connection; a renderer that is stopped by a limit simply ends the reply early, which `parse`
 /// rejects.
+#[cfg(not(unix))]
+async fn through_service(_address: &Path, _request: &[u8]) -> Result<Vec<u8>, PdfError> {
+    // The renderer service listens on a Unix socket; other platforms have no PDF source.
+    Err(PdfError::Unavailable)
+}
+
+#[cfg(unix)]
 async fn through_service(address: &Path, request: &[u8]) -> Result<Vec<u8>, PdfError> {
+    use tokio::net::UnixStream;
     let exchange = async {
         let stream = UnixStream::connect(address)
             .await
@@ -280,7 +287,7 @@ async fn through_child(path: &Path, request: &[u8]) -> Result<Vec<u8>, PdfError>
     Ok(reply)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
 

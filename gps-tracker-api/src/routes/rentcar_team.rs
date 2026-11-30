@@ -18,7 +18,7 @@ pub fn router() -> Router<AppState> {
         .route("/rentcar/team/desk/:owner",get(desk))
         .route("/rentcar/team/desk/:owner/:contract/notes",post(note))
 }
-const CAPS: [&str;3] = ["dispatch_read","service_read","handover_note"];
+const CAPS: [&str;5] = ["contracts","dispatch","return","payments","refunds"];
 fn invalid(message: &str)->AppError { AppError::BadRequest(message.into()) }
 fn changed()->AppError { AppError::Conflict("목록이 변경되었습니다. 최신 목록을 다시 확인해 주세요.".into()) }
 fn db(e:sqlx::Error)->AppError {
@@ -56,8 +56,8 @@ async fn branch(State(s):State<AppState>,u:AuthUser,Json(v):Json<Named>)->AppRes
 #[derive(Deserialize)] struct Group {name:String,permissions:Vec<String>,revision:Option<i32>}
 fn caps(v:&mut Group)->AppResult<()>{
     name(&v.name)?;v.permissions.sort();v.permissions.dedup();
-    if v.permissions.iter().any(|p|!CAPS.contains(&p.as_str())) || (v.permissions.iter().any(|p|p=="handover_note")&&!v.permissions.iter().any(|p|p=="dispatch_read")) {
-        return Err(invalid("인수인계 메모 작성에는 배차 조회 권한이 필요합니다."));
+    if v.permissions.iter().any(|p|!CAPS.contains(&p.as_str())) || (v.permissions.iter().any(|p|p=="dispatch"||p=="return")&&!v.permissions.iter().any(|p|p=="contracts")) {
+        return Err(invalid("출고·반납 권한에는 계약 권한이 필요합니다."));
     }
     Ok(())
 }
@@ -122,7 +122,7 @@ async fn note(State(s):State<AppState>,u:AuthUser,Path((id,contract)):Path<(i64,
     let id:i64=sqlx::query_scalar("INSERT INTO rental_handover_notes(contract_id,staff_id,branch_id,body)
       SELECT c.id,t.id,b.id,$4 FROM rental_staff t JOIN rental_branches b ON b.id=t.branch_id JOIN rental_staff_groups g ON g.id=t.group_id JOIN users o ON o.id=t.owner_id AND gps_owner_service(o,'rentcar')
       JOIN rental_contracts c ON c.user_id=t.owner_id AND c.id=$3
-      WHERE t.account_id=$1 AND t.owner_id=$2 AND t.active AND 'handover_note'=ANY(g.permissions) AND 'dispatch_read'=ANY(g.permissions)
+      WHERE t.account_id=$1 AND t.owner_id=$2 AND t.active AND ('dispatch'=ANY(g.permissions) OR 'return'=ANY(g.permissions)) AND 'contracts'=ANY(g.permissions)
         AND b.name IN(c.pickup_location,c.return_location) FOR SHARE OF t,g,b,c RETURNING id")
         .bind(u.user_id).bind(id).bind(contract).bind(body).fetch_optional(&s.db).await?.ok_or(AppError::Forbidden)?;
     Ok(Json(json!({"id":id})))

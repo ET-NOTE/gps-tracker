@@ -10,7 +10,6 @@ import './rental-team.css';
 
 import { shipStates, timeLabel } from '../../lib/freightWorkflow';
 const statuses={draft:'예약',active:'대여 중',overdue:'반납 지연',returned:'반납 완료',cancelled:'취소'};
-const kinds={cleaning:'세차',inspection:'점검',maintenance:'정비',accident:'사고',breakdown:'고장'};
 function BranchDesk({owner,cargo}) {
   const team=cargo?api.cargoTeam:api.rentalTeam;
   const qc=useQueryClient(), key=[cargo?'cargo-staff-desk':'rental-staff-desk',authScope(),owner];
@@ -26,20 +25,18 @@ function BranchDesk({owner,cargo}) {
   if(q.isPending)return <p role="status">지점 정보를 불러오는 중…</p>;
   if(q.error)return <BusinessError onRetry={q.refetch}>지점 접근 권한을 확인할 수 없습니다.</BusinessError>;
   const d=q.data;
-  const historyContract=!cargo && d.permissions.includes('dispatch_read') && d.contracts.find(c=>c.id===historyId);
+  const has=k=>d.permissions.includes(k);
+  const historyContract=!cargo && has('contracts') && d.contracts.find(c=>c.id===historyId);
+  const canList=cargo?(has('orders')||has('dispatch')):has('contracts');
   return <><p>{d.branch} · {d.group}</p>
-    {d.permissions.includes('dispatch_read')&&<section><header><h2>지점 배차 목록</h2></header>
-      {cargo&&d.shipments.map(c=><article key={c.id}><div><strong>{c.number} · {shipStates[c.status]}</strong><small>{timeLabel(c.start)} ~ {timeLabel(c.end)}</small>{c.notes.map((n,i)=><small key={i}>{n.body}</small>)}</div>{d.permissions.includes('handover_note')&&<BusinessButton onClick={()=>{setError('');setText('');setContract(c.id);}}>메모 작성</BusinessButton>}</article>)}
+    {canList&&<section><header><h2>{cargo?'지점 주문·배차 목록':'지점 계약 목록'}</h2></header>
+      {cargo&&d.shipments.map(c=><article key={c.id}><div><strong>{c.number} · {shipStates[c.status]}</strong><small>{timeLabel(c.start)} ~ {timeLabel(c.end)}</small>{c.notes.map((n,i)=><small key={i}>{n.body}</small>)}</div>{has('transport')&&<BusinessButton onClick={()=>{setError('');setText('');setContract(c.id);}}>메모 작성</BusinessButton>}</article>)}
       {!cargo&&d.contracts.map(c=><article key={c.id}><div><strong>{c.renter_name} · {c.license_plate||'미배차'}</strong><small>{kstDateTime(c.starts_at)} ~ {kstDateTime(c.ends_at)} · {statuses[c.status]}</small>
         {c.notes.map((n,i)=><small key={i}>{n.body}</small>)}</div><div className="rnt-staff-actions">
           <BusinessButton onClick={()=>setHistoryId(c.id)}>처리 이력</BusinessButton>
-          {d.permissions.includes('handover_note')&&<BusinessButton onClick={()=>{setError('');setText('');setContract(c.id);}}>메모 작성</BusinessButton>}</div></article>)}
+          {(has('dispatch')||has('return'))&&<BusinessButton onClick={()=>{setError('');setText('');setContract(c.id);}}>메모 작성</BusinessButton>}</div></article>)}
       {!(cargo?d.shipments:d.contracts).length&&<BusinessEmpty title="지점에 배정된 예약이 없습니다."/>}
     </section>}
-    {cargo&&d.permissions.includes('fleet_read')&&<section><header><h2>지점 차량</h2></header>{d.vehicles.map(v=><article key={v.id}><strong>{v.plate}</strong><small>{v.type} · {({ready:'배차 가능',hold:'배차 제한',service:'정비 중'})[v.readiness]||'상태 확인'}</small></article>)}{!d.vehicles.length&&<BusinessEmpty title="지점 차량이 없습니다."/>}</section>}
-    {d.permissions.includes('service_read')&&<section><header><h2>지점 차량 작업</h2></header>
-      {d.work.map(w=><article key={w.id}><div><strong>{kinds[w.kind]} · {w.license_plate||'차량번호 미등록'}</strong><small>{kstDateTime(w.starts_at)} · {w.closed_at?'완료':'진행 예정·진행 중'}</small></div></article>)}
-      {!d.work.length&&<BusinessEmpty title="지점 차량의 작업 기록이 없습니다."/>}</section>}
     {!d.permissions.length&&<BusinessEmpty title="허용된 업무가 없습니다.">소속 지점 관리자에게 권한을 확인해 주세요.</BusinessEmpty>}
     {historyContract&&<Modal open title="처리 이력" subtitle={'예약 R-'+historyContract.id} onClose={()=>setHistoryId(null)}>
       <RentalContractHistory contractId={historyContract.id}/>

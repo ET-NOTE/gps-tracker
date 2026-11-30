@@ -14,7 +14,7 @@ const plain=value=>JSON.parse(JSON.stringify(value));
 function teamData() {
   return {
     branches:[{id:1,name:'강남점'},{id:2,name:'분당점'}],
-    groups:[{id:7,name:'배차 담당',permissions:['dispatch_read'],revision:3}],
+    groups:[{id:7,name:'배차 담당',permissions:[],revision:3}],
     staff:[
       {id:11,name:'김배차',email:'kim@example.com',branch_id:1,group_id:7,active:true,joined:true,revision:1},
       {id:12,name:'이대기',email:'lee@example.com',branch_id:2,group_id:7,active:true,joined:false,revision:1},
@@ -94,19 +94,21 @@ for (const cargo of [false,true]) {
     assert.ok(renderer.root.findByProps({role:'dialog','aria-label':'직원 초대 코드'}));
   });
 
-  test(service+' permission group save sends the team body and keeps memo and dispatch together',async t=>{
+  test(service+' permission group save keeps prerequisites with the memo right',async t=>{
     const {renderer,calls}=await mountTeam(t,{cargo,page:'groups'});
     const box=label=>renderer.root.findAll(n=>n.type==='label'&&text(n.children).includes(label))[0].findByType('input');
-    await act(async()=>box('인수인계 메모 작성').props.onChange());
-    assert.equal(box('인수인계 메모 작성').props.checked,true);
-    await act(async()=>box(cargo?'지점 배차 조회':'배차 조회').props.onChange());
-    assert.equal(box('인수인계 메모 작성').props.checked,false,'turning dispatch off also removes the memo');
-    await act(async()=>box('인수인계 메모 작성').props.onChange());
-    await act(async()=>box(cargo?'지점 차량 조회':'정비·세차 조회').props.onChange());
+    const base=cargo?'주문 조회':'계약 조회', memo=cargo?'운송 관리':'반납 처리', extra=cargo?'증빙 관리':'수납 처리';
+    await act(async()=>box(memo).props.onChange());
+    assert.equal(box(memo).props.checked,true);
+    assert.equal(box(base).props.checked,true,'the memo right needs the base right');
+    await act(async()=>box(base).props.onChange());
+    assert.equal(box(memo).props.checked,false,'turning the base right off also removes the memo right');
+    await act(async()=>box(memo).props.onChange());
+    await act(async()=>box(extra).props.onChange());
     await act(async()=>findButton(renderer,'변경사항 저장').props.onClick());
     const [method,path,body]=calls[0];
     assert.equal(method,'PUT');assert.equal(path,'/groups/7');
-    assert.deepEqual([...body.permissions].sort(),['dispatch_read','handover_note',cargo?'fleet_read':'service_read'].sort());
+    assert.deepEqual([...body.permissions].sort(),cargo?['evidence','orders','transport']:['contracts','payments','return']);
     assert.equal(body.name,'배차 담당');assert.equal(body.revision,3);
   });
 }

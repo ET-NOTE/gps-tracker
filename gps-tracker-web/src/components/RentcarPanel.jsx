@@ -12,7 +12,7 @@ import RentalFleet from './business/RentalFleet';
 import RentalOffice from './business/RentalOffice';
 import RentalWorkflow from './business/RentalWorkflow';
 import RentalTeam, {useRentalTeamConfig} from './business/RentalTeam';
-import NotificationSettings from './NotificationSettings';
+import RentalNotificationSettings from './RentalNotificationSettings';
 import { BusinessCompanyInfo, BusinessSubscription as SubTab } from './business/BusinessPreferences';
 import { TeamServiceUsage } from './business/TeamMockupViews';
 import { fleetRequestScope } from '../lib/fleetSession';
@@ -104,7 +104,7 @@ function RentcarPanel({ devices = [], onMap, onNavigate, meta, page, onPage, des
       {tab.startsWith('rent-')&&<RentalOffice key={tab} page={tab} devices={vehicles}/>}
       {tab==='history'&&<RentalsTab devices={devices} vehicles={vehicles} request={activeRequest}/>}
       {tab==='policy'&&<RentalPolicy/>}
-      {tab==='notifications'&&<NotificationSettings desk={!phone&&hideOutsideMockup}/>}
+      {tab==='notifications'&&<RentalNotificationSettings onPolicy={()=>visit('policy')}/>}
       {tab==='settings'&&<RentalCompanySettings subscription={subscription} team={company} vehicles={assets.data||[]} vehiclesReady={assets.isSuccess}
         onSubscription={v=>qc.setQueryData(qk.businessSubscription('rentcar'),v)}/>}
     </RentalWorkspace>

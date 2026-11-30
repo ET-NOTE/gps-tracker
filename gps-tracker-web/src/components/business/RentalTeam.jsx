@@ -12,13 +12,15 @@ import Icon from '../Icon';
 import { downloadReport } from '../../lib/downloadReport';
 import { TeamBulkImport, TeamRoleApply } from './TeamBulkDialogs';
 
-const permissions = {dispatch_read:'배차 조회',service_read:'정비·세차 조회',handover_note:'인수인계 메모 작성'};
-const cargoPermissions = {dispatch_read:"지점 배차 조회",fleet_read:"지점 차량 조회",handover_note:"인수인계 메모 작성"};
+const rentalPermissions = {contracts:'계약 조회',dispatch:'출고 처리',return:'반납 처리',payments:'수납 처리',refunds:'환불 처리'};
+const cargoPermissions = {orders:'주문 조회',dispatch:'배차 처리',transport:'운송 관리',evidence:'증빙 관리',settlement:'정산 관리'};
 const names = {staff:'직원',branches:'지점',groups:'권한 그룹'};
 // Desktop design: the service permissions placed on the corporate per-menu matrix.
-const rentalMenus = [['차량 예약·배차',[['dispatch_read','배차 조회']]],['차량 관리',[['service_read','정비·세차 조회']]],['대여·반납',[['handover_note','인수인계 메모 작성']]]];
-const cargoMenus = [['배차관리',[['dispatch_read','지점 배차 조회']]],['차량·기사 관리',[['fleet_read','지점 차량 조회']]],['운송관리',[['handover_note','인수인계 메모 작성']]]];
-const impliedPermissions = {handover_note:['dispatch_read']};
+const rentalMenus = [['계약 관리',[['contracts','계약 조회']]],['출고·반납',[['dispatch','출고 처리'],['return','반납 처리']]],['수납·환불',[['payments','수납 처리'],['refunds','환불 처리']]]];
+const cargoMenus = [['주문·배차',[['orders','주문 조회'],['dispatch','배차 처리']]],['운송·증빙',[['transport','운송 관리'],['evidence','증빙 관리']]],['정산',[['settlement','정산 관리']]]];
+// A permission needs the listed prerequisites; the backend enforces the same rule.
+const rentalImplied = {dispatch:['contracts'],return:['contracts']};
+const cargoImplied = {dispatch:['orders'],transport:['orders']};
 export function useRentalTeamConfig(enabled=true) {
   return useQuery({queryKey:['rental-team',authScope()],queryFn:()=>api.rentalTeam('GET','/config'),enabled});
 }
@@ -46,11 +48,11 @@ function TeamEditor({page,initial,data,onSaved,onClose,cargo}) {
         <option value="">선택</option>{data[source].map(i=><option key={i.id} value={i.id}>{i.name}</option>)}</select></label>)}
       {initial&&<label className="rnt-team-check"><input type="checkbox" checked={v.active} onChange={e=>field('active',e.target.checked)}/>직원 접근 허용</label>}
     </>}
-    {page==='groups'&&<fieldset><legend>담당 지점에서 허용할 업무</legend>{Object.entries(cargo?cargoPermissions:permissions).map(([key,label])=><label key={key} className="rnt-team-check">
+    {page==='groups'&&<fieldset><legend>담당 지점에서 허용할 업무</legend>{Object.entries(cargo?cargoPermissions:rentalPermissions).map(([key,label])=><label key={key} className="rnt-team-check">
       <input type="checkbox" checked={v.permissions.includes(key)} onChange={e=>{
-        const list=new Set(v.permissions);
-        if(e.target.checked){list.add(key);if(key==='handover_note')list.add('dispatch_read');}
-        else {list.delete(key);if(key==='dispatch_read')list.delete('handover_note');}
+        const implied=cargo?cargoImplied:rentalImplied, list=new Set(v.permissions);
+        if(e.target.checked){list.add(key);(implied[key]||[]).forEach(p=>list.add(p));}
+        else {list.delete(key);Object.entries(implied).forEach(([dep,needs])=>{if(needs.includes(key))list.delete(dep);});}
         field('permissions',[...list]);
       }}/>{label}</label>)}</fieldset>}
     {error&&<p role="alert">{error}</p>}<footer><BusinessButton onClick={onClose}>닫기</BusinessButton><button className="business-button is-primary" disabled={busy}>{busy?'저장 중…':page==='staff'&&!initial?'초대 코드 발급':'저장'}</button></footer>
@@ -123,7 +125,7 @@ export default function RentalTeam({page,onTab,cargo=false,canManage=true}) {
   }
   if(mockup&&page==='groups'){
     const saveGroup=async ({id,name,permissions,revision})=>{const result=await team(id?'PUT':'POST','/groups'+(id?'/'+id:''),{name,permissions,revision});await qc.invalidateQueries({queryKey:key});return result?.id??id;};
-    return <div className="rnt-team rt-mockup"><TeamRoleWorkspace groups={data.groups} memberCount={g=>data.staff.filter(x=>x.group_id===g.id).length} menus={cargo?cargoMenus:rentalMenus} implied={impliedPermissions} save={saveGroup} onMembers={()=>onTab('staff')}/>{dialogs}</div>;
+    return <div className="rnt-team rt-mockup"><TeamRoleWorkspace groups={data.groups} memberCount={g=>data.staff.filter(x=>x.group_id===g.id).length} menus={cargo?cargoMenus:rentalMenus} implied={cargo?cargoImplied:rentalImplied} save={saveGroup} onMembers={()=>onTab('staff')}/>{dialogs}</div>;
   }
   return <div className="rnt-team">
     <section><header><h2>{names[page]} {data[page].length}{page==='staff'?'명':'개'}</h2><BusinessButton primary icon="plus" disabled={!ready} onClick={()=>setEditor({initial:null})}>{names[page]} {page==='staff'?'초대':'추가'}</BusinessButton></header>
@@ -131,7 +133,7 @@ export default function RentalTeam({page,onTab,cargo=false,canManage=true}) {
       {!data.branches.length&&<BusinessButton onClick={()=>onTab('branches')}>지점 등록하기</BusinessButton>} {!data.groups.length&&<BusinessButton onClick={()=>onTab('groups')}>권한 그룹 등록하기</BusinessButton>}</div>}
     {data[page].length?data[page].map(row=><article key={row.id}><div><strong>{row.name}</strong>
       {page==='staff'&&<><small>{row.email}</small><small>{find('branches',row.branch_id)} · {find('groups',row.group_id)} · {row.active?(row.joined?'사용 중':'초대 대기'):'사용 중지'}</small></>}
-      {page==='groups'&&<small>{row.permissions.map(key=>(cargo?cargoPermissions:permissions)[key]).join(' · ')||'허용된 업무 없음'}</small>}
+      {page==='groups'&&<small>{row.permissions.map(key=>(cargo?cargoPermissions:rentalPermissions)[key]).join(' · ')||'허용된 업무 없음'}</small>}
       {page==='branches'&&<small>소속 직원 {data.staff.filter(s=>s.branch_id===row.id).length}명</small>}</div>
       <div>{page==='staff'&&row.active&&!row.joined&&<BusinessButton disabled={busy} onClick={()=>reissue(row.id)}>코드 재발급</BusinessButton>}
       {page!=='branches'&&<BusinessButton onClick={()=>setEditor({initial:row})}>수정</BusinessButton>}</div></article>):<BusinessEmpty title={'등록된 '+names[page]+' 정보가 없습니다.'}/>}</section>
