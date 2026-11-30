@@ -53,6 +53,9 @@ pub fn spawn_worker(pool: PgPool) {
             if let Err(e) = run_rental_contract_dispatch_alerts(&pool).await {
                 tracing::warn!("rental_contract_dispatch_alerts: {e}");
             }
+            if let Err(e) = run_rental_receivable_alerts(&pool).await {
+                tracing::warn!("rental_receivable_alerts: {e}");
+            }
         }
     });
     tracing::info!(
@@ -252,6 +255,45 @@ async fn auto_transition_status(db: &PgPool) -> anyhow::Result<()> {
     .rows_affected();
     if n1 + n2 + n3 + r1 + r2 > 0 {
         tracing::info!("auto-status: reservations {n1}/{n2}/{n3}, rentals {r1}/{r2}");
+    }
+    Ok(())
+}
+
+// 대여 중·연체 계약에 미수금(청구액 - 수납액)이 생기면 계약당 한 번 owner에게 알린다.
+async fn run_rental_receivable_alerts(db: &PgPool) -> anyhow::Result<()> {
+    #[derive(sqlx::FromRow)]
+    struct Row {
+        id: i64,
+        user_id: i64,
+        device_id: i64,
+        renter_name: String,
+    }
+    let contracts: Vec<Row> = sqlx::query_as(
+        r#"SELECT r.id, r.user_id, r.device_id, r.renter_name
+             FROM rental_contracts r
+            WHERE r.receivable_alerted_at IS NULL AND r.status IN ('active','overdue')
+              AND r.device_id IS NOT NULL
+              AND NOT EXISTS (SELECT 1 FROM privacy_account_controls c WHERE c.user_id=r.user_id AND c.restricted)"#,
+    )
+    .fetch_all(db)
+    .await?;
+    for r in contracts {
+        let mut conn = db.acquire().await?;
+        let owed = match crate::routes::rentcar::receivable_krw(&mut conn, r.user_id, r.id).await {
+            Ok(v) => v,
+            Err(_) => continue,
+        };
+        drop(conn);
+        if owed <= 0 {
+            continue;
+        }
+        let data = json!({"type": "rental_receivable", "contract_id": r.id, "device_id": r.device_id, "renter_name": r.renter_name, "owed_krw": owed});
+        let mut tx = db.begin().await?;
+        sqlx::query(r#"INSERT INTO events (device_id, user_id, occurred_at, kind, data) VALUES ($1, $2, NOW(), 'rental_receivable', $3)"#)
+            .bind(r.device_id).bind(r.user_id).bind(&data).execute(&mut *tx).await?;
+        sqlx::query("UPDATE rental_contracts SET receivable_alerted_at = NOW() WHERE id = $1")
+            .bind(r.id).execute(&mut *tx).await?;
+        tx.commit().await?;
     }
     Ok(())
 }

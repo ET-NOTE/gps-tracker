@@ -15,7 +15,7 @@ SELECT EXISTS (
  WHERE e.id=$1
  AND e.occurred_at <= now()+interval '5 minutes'
  AND e.occurred_at > now() - CASE
-   WHEN e.kind IN ('low_batt','brownout','gps_anomaly','geofence_in','geofence_out','rental_ending','rental_overdue','rental_contract','rental_dispatch') THEN interval '1 hour'
+   WHEN e.kind IN ('low_batt','brownout','gps_anomaly','geofence_in','geofence_out','rental_ending','rental_overdue','rental_contract','rental_dispatch','rental_receivable') THEN interval '1 hour'
    ELSE interval '15 minutes' END
  AND CASE e.kind
    WHEN 'low_batt' THEN COALESCE(ns.low_batt_alert,true)
@@ -38,6 +38,7 @@ SELECT EXISTS (
    WHEN 'rental_overdue' THEN COALESCE(ns.rental_overdue_alert,true)
    WHEN 'rental_contract' THEN COALESCE(ns.rental_contract_alert,true)
    WHEN 'rental_dispatch' THEN COALESCE(ns.rental_dispatch_alert,true)
+   WHEN 'rental_receivable' THEN COALESCE(ns.rental_receivable_alert,true)
    ELSE false END
  AND CASE
    WHEN e.kind IN ('reservation_starting','reservation_ending') THEN EXISTS (

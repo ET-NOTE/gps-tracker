@@ -9,6 +9,7 @@ const rentalAlerts = [
   ['reservation_alert', 'calendar', '차량 예약 알림', '예약 시작·종료 30분 전부터 안내'],
   ['rental_contract_alert', 'file', '계약 등록 알림', '새 계약이 등록되면 한 번 안내'],
   ['rental_dispatch_alert', 'route', '출고 알림', '계약 차량이 출고되어 대여가 시작되면 한 번 안내'],
+  ['rental_receivable_alert', 'wallet', '미수금 알림', '청구액보다 수납액이 적은 계약이 생기면 한 번 안내'],
   ['rental_alert', 'clock', '반납 예정 알림', '반납 예정 24시간 전부터 안내'],
   ['rental_overdue_alert', 'clock', '반납 지연 알림', '예정 시간이 지난 미완료 계약을 안내'],
 ];

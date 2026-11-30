@@ -28,6 +28,7 @@ pub struct NotificationSettings {
     pub rental_overdue_alert: bool,
     pub rental_contract_alert: bool,
     pub rental_dispatch_alert: bool,
+    pub rental_receivable_alert: bool,
     // STATUS 확장 (0014)
     pub signal_loss_alert: bool,
     pub online_alert: bool,
@@ -54,6 +55,7 @@ pub struct UpdateSettings {
     pub rental_overdue_alert: Option<bool>,
     pub rental_contract_alert: Option<bool>,
     pub rental_dispatch_alert: Option<bool>,
+    pub rental_receivable_alert: Option<bool>,
     pub signal_loss_alert: Option<bool>,
     pub online_alert: Option<bool>,
     pub sleep_alert: Option<bool>,
@@ -74,7 +76,7 @@ pub fn router() -> Router<AppState> {
 const SELECT_COLS: &str = r#"
     user_id, motion_alert, low_batt_alert, offline_alert, geofence_alert,
     device_health_alert, lost_alert, reservation_alert, rental_alert, rental_overdue_alert,
-    rental_contract_alert, rental_dispatch_alert,
+    rental_contract_alert, rental_dispatch_alert, rental_receivable_alert,
     signal_loss_alert, online_alert, sleep_alert, wake_alert, cycle_first_fix_alert,
     low_batt_threshold_mv, offline_minutes, signal_loss_minutes,
     created_at, updated_at
@@ -143,6 +145,7 @@ async fn update_settings(
                   rental_overdue_alert  = COALESCE($18, rental_overdue_alert),
                   rental_contract_alert = COALESCE($19, rental_contract_alert),
                   rental_dispatch_alert = COALESCE($20, rental_dispatch_alert),
+                  rental_receivable_alert = COALESCE($21, rental_receivable_alert),
                   updated_at            = now()
             WHERE user_id = $1"#,
     )
@@ -166,6 +169,7 @@ async fn update_settings(
     .bind(req.rental_overdue_alert)
     .bind(req.rental_contract_alert)
     .bind(req.rental_dispatch_alert)
+    .bind(req.rental_receivable_alert)
     .execute(&mut *tx)
     .await?;
     tx.commit().await?;

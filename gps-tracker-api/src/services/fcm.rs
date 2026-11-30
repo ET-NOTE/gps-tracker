@@ -484,6 +484,7 @@ fn title_for_kind(kind: &str) -> &'static str {
         "rental_overdue" => "차량 반납 확인 필요",
         "rental_contract" => "차량 계약 등록 안내",
         "rental_dispatch" => "차량 출고 안내",
+        "rental_receivable" => "대여료 미수금 안내",
         _ => "장치 상태 안내", // Unknown events are denied by the policy.
     }
 }
@@ -592,6 +593,7 @@ fn body_for_event(ev: &PendingEvent, address: Option<&str>) -> String {
         "rental_overdue" => format!("반납 예정 시간({})이 지났습니다. 실제 반납 여부를 확인하고 계약 상태를 변경해 주세요.", schedule_time(d, "ends_at")),
         "rental_contract" => "새 대여 계약이 등록되었습니다. 앱의 임대 계약에서 계약 조건을 확인해 주세요.".into(),
         "rental_dispatch" => "대여 차량이 출고되었습니다. 앱의 임대 계약에서 출고 상태를 확인해 주세요.".into(),
+        "rental_receivable" => "대여료 미수금이 남아 있습니다. 앱의 임대 계약에서 수납 상태를 확인해 주세요.".into(),
         "motion" => "움직임이 감지되어 장치가 깨어났습니다. 실제 이동 여부는 앱에서 위치를 확인해 주세요.".into(),
         "cycle_first_fix" => address.map(|a| format!("새 위치가 확인되었습니다. 위치: {a}")).unwrap_or_else(|| "새 위치가 확인되었습니다. 앱에서 위치를 확인해 주세요.".into()),
         _ => String::new(),

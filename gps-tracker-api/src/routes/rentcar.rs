@@ -13,6 +13,14 @@ mod fleet_work;
 pub(in crate::routes) mod assets;
 mod pricing;
 
+/// Unpaid amount of a contract (billed minus paid), for the receivable alert worker.
+/// Reads the same ledger as the balance screen; holds no lock.
+pub async fn receivable_krw(db: &mut sqlx::PgConnection, owner: i64, id: i64) -> AppResult<i64> {
+    let due = pricing::billed(db, owner, id).await?;
+    let (paid, _held) = workflow::ledger(db, owner, id).await?;
+    Ok(due - paid)
+}
+
 use axum::{
     extract::{DefaultBodyLimit, Path, Query, State},
     http::{header, HeaderMap, HeaderValue, StatusCode},
