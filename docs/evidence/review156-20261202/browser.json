@@ -1,0 +1,17 @@
+{
+  "live_catalog_rows": 0,
+  "live_reservations": 3,
+  "live_schema_fields": true,
+  "live_settings_and_filter": true,
+  "fixture_writes": [
+    "register",
+    "book",
+    "annotate"
+  ],
+  "active_purpose_selected": true,
+  "archived_preserved_on_edit": true,
+  "uncategorized_filter": true,
+  "list_and_calendar": true,
+  "trip_editor_and_filter": true,
+  "live_business_writes": 0
+}
