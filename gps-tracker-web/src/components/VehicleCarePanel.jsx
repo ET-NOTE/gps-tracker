@@ -58,7 +58,7 @@ export default function VehicleCarePanel({ device, onUpdated }) {
     <p className="vehicle-care-hint">사진은 선택하면 바로 저장됩니다.</p>
     <div className="vehicle-photo">
       <div className="vehicle-photo-preview">
-        <CarImage deviceId={device.id} version={photo} alt="차량 대표 사진" fallback={<><Icon name="cam" size={26} /><span>대표 사진</span></>} />
+        <CarImage deviceId={device.id} version={photo} model={device.car_model} showCredit alt="차량 대표 사진" fallback={<><Icon name="cam" size={26} /><span>대표 사진</span></>} />
       </div>
       <div className="vehicle-photo-actions">
         <Button variant="ghost" disabled={busy} onClick={() => picker.current?.click()} aria-describedby={helpId}>

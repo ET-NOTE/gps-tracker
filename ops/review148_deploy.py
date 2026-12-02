@@ -25,8 +25,11 @@ class Release:
     old_digest: str
     new_digest: str
     web_digest: str
+    web_only: bool = False
 
     def __post_init__(self):
+        if not isinstance(self.web_only, bool) or self.web_only != (self.old_digest == self.new_digest):
+            raise ValueError("web-only releases must retain the current API digest")
         for name in (self.name, self.previous_web, self.previous_api):
             if not re.fullmatch(r"[a-z][a-z0-9-]{1,80}", name):
                 raise ValueError("invalid release name")
@@ -98,7 +101,8 @@ def check_migrations():
 
 def preflight(plan):
     require(WEB.is_symlink() and WEB.resolve() == plan.old_web and sha(API) == plan.old_digest, "baseline release changed")
-    require(sha(plan.artifacts / "gps-tracker-api") == plan.new_digest, "API artifact mismatch")
+    if not plan.web_only:
+        require(sha(plan.artifacts / "gps-tracker-api") == plan.new_digest, "API artifact mismatch")
     require(sha(plan.artifacts / "web.tar.gz") == plan.web_digest, "web artifact mismatch")
     require(not plan.new_web.parent.exists() and not plan.backup.exists(), "release already staged or used")
     check_migrations()
@@ -138,13 +142,14 @@ def prepare_web(plan):
     require('"/assets/' in (plan.new_web / "index.html").read_text(), "unexpected web base")
     public = [p for p in (plan.new_web / "assets").iterdir() if p.is_file()]
     require(bool(public), "missing built assets")
+    public.extend(p for p in (plan.new_web / "car-images").glob("*") if p.is_file())
     for old in (plan.old_web / "assets").iterdir():
         target = plan.new_web / "assets" / old.name
         if old.is_file() and not target.exists():
             shutil.copy2(old, target)
     if (plan.old_web / "uploads").is_symlink():
         (plan.new_web / "uploads").symlink_to((plan.old_web / "uploads").resolve(), target_is_directory=True)
-    (plan.new_web / "version.json").write_text(json.dumps(dict(release=plan.name, api_release=plan.name, schema=115,
+    (plan.new_web / "version.json").write_text(json.dumps(dict(release=plan.name, api_release=plan.previous_api if plan.web_only else plan.name, schema=115,
         purpose="team review", source_commit=plan.source, feature_activation=False)) + "\n")
     return public
 
@@ -155,30 +160,33 @@ def public_check(plan, files):
             require(hashlib.sha256(response.read()).hexdigest() == sha(expected), "public mismatch " + url)
     with urllib.request.urlopen("https://gps.serial.kr/health", timeout=10) as response:
         status = json.load(response)
-    require(status["release"] == plan.name and status["db"] and status["ok"], "public API health differs")
+    expected_api = plan.previous_api if plan.web_only else plan.name
+    require(status["release"] == expected_api and status["db"] and status["ok"], "public API health differs")
 
 
 def apply(plan):
-    preflight(plan)
+    health = preflight(plan)
     new_assets = prepare_web(plan)
     plan.backup.mkdir(mode=0o700)
     previous = plan.backup / "api.previous"
-    shutil.copy2(API, previous)
-    require(sha(previous) == plan.old_digest, "backup differs")
+    if not plan.web_only:
+        shutil.copy2(API, previous)
+        require(sha(previous) == plan.old_digest, "backup differs")
     (plan.backup / "web.previous").write_text(str(plan.old_web) + "\n")
     started = datetime.datetime.now(datetime.timezone.utc)
     try:
-        set_api(plan, plan.artifacts / "gps-tracker-api", plan.new_digest)
-        health = local_health(plan.name)
+        if not plan.web_only:
+            set_api(plan, plan.artifacts / "gps-tracker-api", plan.new_digest)
+            health = local_health(plan.name)
         set_web(plan, plan.new_web)
         files = [("/corporate", plan.new_web / "index.html"), ("/version.json", plan.new_web / "version.json")]
-        files.extend(("/assets/" + p.name, p) for p in new_assets)
+        files.extend(("/" + p.relative_to(plan.new_web).as_posix(), p) for p in new_assets)
         public_check(plan, files)
         check_migrations()
     except BaseException:
         if WEB.resolve() == plan.new_web:
             set_web(plan, plan.old_web)
-        if sha(API) == plan.new_digest:
+        if not plan.web_only and sha(API) == plan.new_digest:
             set_api(plan, previous, plan.old_digest)
         local_health(plan.previous_api)
         raise

@@ -39,6 +39,8 @@ import {
   qk,
 } from '../state';
 import { useQuery,useQueryClient } from '@tanstack/react-query';
+import CarImage from './CarImage';
+import CarPhotoCredits from './CarPhotoCredits';
 import './business/corporate-console.css';
 import './business/corporate-trips-cartax.css';
 import './business/directory-layout.css';
@@ -293,7 +295,8 @@ function ReportTab({ devices, initialDeviceId, initialFilter }) {
     <aside className="fleet-directory-sidebar corporate-report-vehicle-sidebar no-print" aria-label="운행 차량 목록">
      <div className="fleet-directory-heading"><h2>운행 차량</h2><span className="fleet-directory-group-count">{devices.length}대</span></div>
      <label className="corporate-report-vehicle-search"><Icon name="search" size={16}/><input type="search" aria-label="운행 차량 검색" placeholder="차량명·번호 검색" value={vehicleSearch} onChange={e=>setVehicleSearch(e.target.value)}/></label>
-     <div className="corporate-report-vehicle-list">{visibleVehicles.map(d=><button className="corporate-report-vehicle-option" type="button" key={d.id} aria-label={`${reportVehicleLabel(d)} 운행 조회`} aria-pressed={d.id===deviceId} onClick={()=>setDeviceId(d.id)}><strong>{d.license_plate||d.car_plate||'번호 미등록'}</strong><span>{d.vehicle_name||d.asset?.name||d.car_model||d.display_name||`차량 ${d.id}`}</span>{d.department&&<small>{d.department}</small>}</button>)}</div>
+     <div className="corporate-report-vehicle-list">{visibleVehicles.map(d=><button className="corporate-report-vehicle-option" type="button" key={d.id} aria-label={`${reportVehicleLabel(d)} 운행 조회`} aria-pressed={d.id===deviceId} onClick={()=>setDeviceId(d.id)}><span className="report-model-photo" aria-hidden="true"><CarImage vehicleId={d.fleet_vehicle_id} deviceId={d.source_device_id} version={d.car_image_url} model={d.car_model} compact/></span><span className="report-model-text"><strong>{d.license_plate||d.car_plate||'번호 미등록'}</strong><span>{d.vehicle_name||d.asset?.name||d.car_model||d.display_name||`차량 ${d.id}`}</span>{d.department&&<small>{d.department}</small>}</span></button>)}</div>
+     <CarPhotoCredits models={visibleVehicles.map(d => d.car_model)}/>
      {!visibleVehicles.length&&<p className="business-note">{devices.length?'검색된 차량이 없습니다.':'등록된 차량이 없습니다.'}</p>}
      <div className="fleet-directory-group-footer"><BusinessButton icon="download" disabled={!devices.length||!!periodError} onClick={()=>setXlsxRequest({month:from.slice(0,7),vehicleIds:devices.map(d=>d.id),from,to})}>전체 차량 엑셀</BusinessButton></div>
     </aside>

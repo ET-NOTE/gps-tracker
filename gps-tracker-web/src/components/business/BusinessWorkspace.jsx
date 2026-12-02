@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import Icon from '../Icon';
 import CarImage from '../CarImage';
+import CarPhotoCredits from '../CarPhotoCredits';
 import { classifyDevice, ageString } from '../../colors';
 import { vehicleName } from '../../lib/business';
 import { corporateVehicleName, terminalName, locationState, locationSummary } from '../../lib/corporateOverview';
@@ -155,7 +156,7 @@ export function BusinessVehicles({ devices = [], onMap, onDetail, detailLabel = 
       const focused = String(selection?.focusedId) === String(device.id);
       return <div className={`business-vehicle${focused ? ' is-selected' : ''}`} key={device.id}>
         <div className="business-vehicle-identity">
-          <div className="business-vehicle-name">{device.car_image_url && <span className="business-vehicle-icon"><CarImage vehicleId={device.fleet_vehicle_id} deviceId={device.source_device_id || device.id} version={device.car_image_url} /></span>}<div>{openVehicle ? <button type="button" className="business-vehicle-link" onClick={() => openVehicle(device)} aria-label={`${name} · ${terminalName(device)} 차량 상세`}><span className="business-vehicle-title" title={name}>{name}</span><Icon name="chevron-right" size={14} /></button> : <strong className="business-vehicle-title" title={name}>{name}</strong>}{detail && <p title={detail}>{detail}</p>}</div></div>
+          <div className="business-vehicle-name">{(device.car_image_url || device.car_model) && <span className="business-vehicle-icon"><CarImage vehicleId={device.fleet_vehicle_id} deviceId={device.source_device_id || device.id} version={device.car_image_url} model={device.car_model} compact /></span>}<div>{openVehicle ? <button type="button" className="business-vehicle-link" onClick={() => openVehicle(device)} aria-label={`${name} · ${terminalName(device)} 차량 상세`}><span className="business-vehicle-title" title={name}>{name}</span><Icon name="chevron-right" size={14} /></button> : <strong className="business-vehicle-title" title={name}>{name}</strong>}{detail && <p title={detail}>{detail}</p>}</div></div>
           {separateTerminal && <div className="business-terminal-name"><small>단말명</small><span title={terminalName(device)}>{terminalName(device)}</span></div>}
           <div className="business-vehicle-availability"><span className={`business-badge ${device.enabled === false || statusUnknown ? '' : available?.tone || 'good'}`}>{device.enabled === false ? '사용 정지' : statusUnknown ? '확인 필요' : available?.label || '사용 가능'}</span></div>
         </div>
@@ -168,5 +169,6 @@ export function BusinessVehicles({ devices = [], onMap, onDetail, detailLabel = 
       </div>;
     }) : <BusinessEmpty title={devices.length ? '검색 결과가 없습니다.' : '등록된 차량이 없습니다.'}>{devices.length ? '검색어나 상태 필터를 변경해 주세요.' : separateTerminal ? '차량 관리에서 차량을 먼저 등록한 뒤 단말기를 연결해 주세요.' : '연결된 단말기의 차량 정보를 등록해 주세요.'}</BusinessEmpty>}
     </div>
+    <CarPhotoCredits models={devices.map(d => d.car_model)}/>
   </BusinessSection>;
 }

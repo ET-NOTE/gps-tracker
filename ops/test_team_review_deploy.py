@@ -1,5 +1,6 @@
 """Exercise a release switch and recovery on a temporary Linux filesystem."""
 import io
+import json
 import tarfile
 import tempfile
 import unittest
@@ -12,7 +13,7 @@ import review148_deploy as deploy
 
 
 class ReleaseSwitchTest(unittest.TestCase):
-    def exercise_switch(self, fail_public_check):
+    def exercise_switch(self, fail_public_check, web_only=False):
         with tempfile.TemporaryDirectory() as temp, ExitStack() as stack:
             root = Path(temp)
             old = root / "baseline" / "web"
@@ -28,18 +29,21 @@ class ReleaseSwitchTest(unittest.TestCase):
             candidate.write_bytes(b"new executable")
             archive = artifacts / "web.tar.gz"
             with tarfile.open(archive, "w:gz") as tar:
-                for name, data in [("index.html", b'<script src="/assets/new.js"></script>'), ("assets/new.js", b"new")]:
+                for name, data in [("index.html", b'<script src="/assets/new.js"></script>'), ("assets/new.js", b"new"),
+                                   ("car-images/model.jpg", b"image")]:
                     member = tarfile.TarInfo(name)
                     member.size = len(data)
                     tar.addfile(member, io.BytesIO(data))
             plan = SimpleNamespace(name="test-release", source="f" * 40, previous_api="baseline",
                                    old_web=old, new_web=root / "release" / "web", backup=root / "backup",
                                    artifacts=artifacts, old_digest=deploy.sha(api),
-                                   new_digest=deploy.sha(candidate), web_digest=deploy.sha(archive))
+                                   web_only=web_only, new_digest=deploy.sha(api if web_only else candidate), web_digest=deploy.sha(archive))
+            if web_only:
+                candidate.unlink()
             stack.enter_context(patch.object(deploy, "API", api))
             stack.enter_context(patch.object(deploy, "WEB", web))
             stack.enter_context(patch.object(deploy, "check_migrations"))
-            stack.enter_context(patch.object(deploy.subprocess, "run"))
+            restart = stack.enter_context(patch.object(deploy.subprocess, "run"))
 
             def health(release):
                 expected = plan.new_digest if release == plan.name else plan.old_digest
@@ -50,6 +54,9 @@ class ReleaseSwitchTest(unittest.TestCase):
                 self.assertEqual(web.resolve(), plan.new_web)
                 self.assertEqual((web / "assets/old.js").read_text(), "old")
                 self.assertTrue(all(path.is_file() for _, path in files))
+                self.assertIn("/car-images/model.jpg", dict(files))
+                version = json.loads((web / "version.json").read_text())
+                self.assertEqual(version["api_release"], plan.previous_api if web_only else plan.name)
                 self.assertEqual(release, plan)
                 if fail_public_check:
                     raise RuntimeError("public check failed")
@@ -66,13 +73,22 @@ class ReleaseSwitchTest(unittest.TestCase):
                     deploy.apply(plan)
                 self.assertEqual(web.resolve(), plan.new_web)
                 self.assertEqual(deploy.sha(api), plan.new_digest)
-            self.assertEqual(deploy.sha(plan.backup / "api.previous"), plan.old_digest)
+            if web_only:
+                restart.assert_not_called()
+                self.assertFalse((plan.backup / "api.previous").exists())
+            else:
+                self.assertEqual(deploy.sha(plan.backup / "api.previous"), plan.old_digest)
 
     def test_switches_to_verified_release(self):
         self.exercise_switch(False)
 
     def test_restores_old_web_and_api_on_public_check_failure(self):
         self.exercise_switch(True)
+
+    def test_web_only_switch_and_rollback_keep_api_running(self):
+        for fail in (False, True):
+            with self.subTest(fail_public_check=fail):
+                self.exercise_switch(fail, web_only=True)
 
 
 if __name__ == "__main__":
