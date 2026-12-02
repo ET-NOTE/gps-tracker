@@ -1,0 +1,15 @@
+ok 66 - stock photos match the model, have a local file and credit, and never inherit a SIM photo
+ok 67 - authorised uploads win; changing vehicles cancels late photos and revokes blob URLs
+ok 68 - model picker preserves legacy free text and accepts unlisted trims
+# tests 464
+# pass 464
+# fail 0
+✓ built in 2.96s
+test_restores_old_web_and_api_on_public_check_failure (__main__.ReleaseSwitchTest.test_restores_old_web_and_api_on_public_check_failure) ... ok
+test_switches_to_verified_release (__main__.ReleaseSwitchTest.test_switches_to_verified_release) ... ok
+test_web_only_switch_and_rollback_keep_api_running (__main__.ReleaseSwitchTest.test_web_only_switch_and_rollback_keep_api_running) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.008s
+
+OK

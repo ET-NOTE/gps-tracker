@@ -1,0 +1,146 @@
+[
+  {
+    "file": "avante_cn7.jpg",
+    "sha256": "7446d11fa3a232a6f055095279c92e00ee7bc2acabb7b139d7a1c2638ef5a6d0",
+    "bytes": 260081,
+    "size": [
+      960,
+      587
+    ],
+    "author": "Benespit",
+    "license": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:00_HYUNDAI_AVANTE_CN7_1.jpg"
+  },
+  {
+    "file": "bongo3.jpg",
+    "sha256": "4a3f557555e3f0c11c8c78222676722e61abad35a5105c6f54079bed42f1cfec",
+    "bytes": 145106,
+    "size": [
+      960,
+      724
+    ],
+    "author": "Dinkun Chen",
+    "license": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:KIA_K2500_KIA_BONGO_HONGKONG.jpg"
+  },
+  {
+    "file": "g80.jpg",
+    "sha256": "12a9ec409f22b392f084b5d1d8246c3823adbb02296b169a1c401e8c89288f65",
+    "bytes": 155921,
+    "size": [
+      960,
+      441
+    ],
+    "author": "Alexander Migl",
+    "license": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Genesis_G80_(DH)_IAA_2021_1X7A0163.jpg"
+  },
+  {
+    "file": "grandeur.jpg",
+    "sha256": "cc9a6f6d61915ee195ebdca07cda9cd35e87c1a2cf48b10feb9fc6ed67e09c31",
+    "bytes": 238545,
+    "size": [
+      960,
+      657
+    ],
+    "author": "Benespit",
+    "license": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:00_Hyundai_Grandeur_(GN7)_1.jpg"
+  },
+  {
+    "file": "ioniq5.jpg",
+    "sha256": "01c5bdf163f8f542a5e294273bb44b4c7fe505ab8ccfad5a09e15d8a95340884",
+    "bytes": 175951,
+    "size": [
+      960,
+      497
+    ],
+    "author": "Alexander Migl",
+    "license": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Hyundai_Ioniq_5_IAA_2021_1X7A0189.jpg"
+  },
+  {
+    "file": "k5.jpg",
+    "sha256": "420e5addc31923aa87e68e9c567e0a77a73681e5e7fa2bf912c1acf936a561eb",
+    "bytes": 277182,
+    "size": [
+      960,
+      650
+    ],
+    "author": "Benespit",
+    "license": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:0_Kia_K5_(DL3)_0.jpg"
+  },
+  {
+    "file": "k8.jpg",
+    "sha256": "b440f6944b4a8cd77382163d6f10cc73ec15aba9aa4e47136984180b1b3417d4",
+    "bytes": 199968,
+    "size": [
+      960,
+      720
+    ],
+    "author": "Damian B Oh",
+    "license": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Kia_K8_GL3_PE_Sunset_Beige_(8).jpg"
+  },
+  {
+    "file": "mighty.jpg",
+    "sha256": "fc37669e60c303ddffbdb49775a25de4046b677fb9ffb1761a3610d20b0f59f3",
+    "bytes": 181145,
+    "size": [
+      960,
+      707
+    ],
+    "author": "Throwawayacc222",
+    "license": "CC0",
+    "source": "https://commons.wikimedia.org/wiki/File:2022_Hyundai_Mighty_EX9_garbage_truck.jpg"
+  },
+  {
+    "file": "porter2.jpg",
+    "sha256": "5a52c51772ae16773e58c21df38ab9aaf990b0d6dd82a3f0079f550c3c80f028",
+    "bytes": 205140,
+    "size": [
+      960,
+      563
+    ],
+    "author": "Throwawayacc222",
+    "license": "CC0",
+    "source": "https://commons.wikimedia.org/wiki/File:2012_Hyundai_Porter_2_Hi-Super.jpg"
+  },
+  {
+    "file": "sonata.jpg",
+    "sha256": "eb6910751ed0f182616fe31afb17ead3adfb587ff549ac70e43234db351e849c",
+    "bytes": 350256,
+    "size": [
+      960,
+      711
+    ],
+    "author": "Benespit",
+    "license": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:0_Hyundai_Sonata_(DN8)fl_1.jpg"
+  },
+  {
+    "file": "sorento.jpg",
+    "sha256": "b9dcada5e39297d51bce33369d02e0e9983fe73b4ccd446e1987506bb60e0323",
+    "bytes": 274694,
+    "size": [
+      960,
+      627
+    ],
+    "author": "Benespit",
+    "license": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:2023_Kia_Sorento_MQ4_3.jpg"
+  },
+  {
+    "file": "tucson.jpg",
+    "sha256": "80a8eee95605aca41fee6be916758ac70e00310d86f140a48812657bffb7595d",
+    "bytes": 163363,
+    "size": [
+      960,
+      524
+    ],
+    "author": "Alexander Migl",
+    "license": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Hyundai_Tucson_(NX4)_1X7A0424.jpg"
+  }
+]
