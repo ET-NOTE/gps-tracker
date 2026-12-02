@@ -10,7 +10,9 @@ import review154_deploy as deploy
 from review148_deploy import Release, sha
 
 class AddressSwitchTest(unittest.TestCase):
-    def exercise(self, failure):
+    def exercise(self, failure, name):
+        config = deploy.TRANSITIONS[name]
+        baseline = deploy.release.MIGRATION_SETS[config.migration_set][2]
         with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
             root = Path(tmp)
             class LocalPlan(Release):
@@ -30,18 +32,18 @@ class AddressSwitchTest(unittest.TestCase):
             for filename in ('gps-tracker-api', 'gps-tracker-api-compat'):
                 (artifacts / filename).write_text(filename)
             compat = sha(artifacts / 'gps-tracker-api-compat')
-            plan = LocalPlan('new-release', 'f'*40, 'old-web', 'old-api', sha(api),
-                             sha(artifacts/'gps-tracker-api'), 'a'*64)
-            ledger = deploy.BASELINE
+            plan = LocalPlan(name, 'f'*40, 'old-web', 'old-api', sha(api),
+                             sha(artifacts/'gps-tracker-api'), 'a'*64, migration_set=config.migration_set)
+            ledger = baseline
             def schema(_plan, mode):
                 nonlocal ledger
                 if mode == 'apply':
                     if failure == 'transaction':
                         raise RuntimeError('transaction')
-                    ledger = deploy.WITH_ADDRESS
+                    ledger = config.resulting_digest
                 return dict(digest=ledger)
             def stage(_plan, **kw):
-                self.assertEqual(kw, dict(schema=135, migration_count=116))
+                self.assertEqual(kw, dict(schema=135, migration_count=config.count))
                 (new / 'assets').mkdir(parents=True)
                 (new / 'index.html').write_text('candidate')
                 (new / 'version.json').write_text('{}')
@@ -54,7 +56,7 @@ class AddressSwitchTest(unittest.TestCase):
                 self.assertTrue(all(file.exists() for _,file in files))
                 if web.resolve() == new and failure == 'public':
                     raise RuntimeError('public')
-            stack.enter_context(patch.object(deploy, 'COMPAT', compat))
+            stack.enter_context(patch.dict(deploy.TRANSITIONS, {name:deploy.replace(config, fallback=compat)}))
             stack.enter_context(patch.object(deploy, 'schema', schema))
             for key, value in [('API', api), ('WEB', web), ('preflight', lambda p: True),
                                ('prepare_web', stage), ('public_check', public), ('local_health', health)]:
@@ -82,8 +84,9 @@ class AddressSwitchTest(unittest.TestCase):
 
     def test_switch_and_recovery(self):
         for failure in (None,'transaction','public'):
-            with self.subTest(failure=failure):
-                self.exercise(failure)
+            for name in deploy.TRANSITIONS:
+                with self.subTest(failure=failure, name=name):
+                    self.exercise(failure, name)
 
 if __name__ == '__main__':
     unittest.main()

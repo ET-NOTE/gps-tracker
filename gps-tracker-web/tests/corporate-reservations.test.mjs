@@ -50,7 +50,7 @@ async function mount(t,{data=reservations,request}={}){
   const exports={default:noop,saveBlob:async()=>({status:'saved'}),api:{},subjectReport:r=>r,subjectScopeNote:'',CompanySubjectMappings:noop,
    corporateAttention:noop,corporateVehicleName:noop,terminalName:noop,missingMaintenance:noop,corporateGroups:[],corporateTabs:[],
    TripEvidence:noop,TripCorrection:noop,TripCorrectionHistory:noop,TripAssignmentModal:noop,TripRulesModal:noop,TripAssignmentHistory:noop,
-   FleetAccountScope:noop,useFleetAccess:()=>({manage_reports:true,staff_id:1}),staffCanDrive:s=>s.active,
+   FleetAccountScope:noop,usePurposes:()=>({data:[]}),useFleetAccess:()=>({manage_reports:true,staff_id:1}),staffCanDrive:s=>s.active,
    BusinessWorkspace:noop,BusinessLocation:noop,useBusinessVehicle:noop,BusinessButton:tag('button'),
    BusinessError:({children,onRetry})=>React.createElement('section',{role:'alert'},children,React.createElement('button',{onClick:onRetry},'다시 시도')),
    BusinessEmpty:({title,children})=>React.createElement('section',{},title,children),BusinessSection:body,BusinessMetrics:noop,BusinessTask:noop,BusinessSettings:noop,BusinessVehicles:noop,
@@ -91,6 +91,20 @@ test('reservation search, status counts and table rows share the same query scop
  assert.deepEqual(calls.query.at(-1),scope,'search and status do not change the date query');
  await act(async()=>r.root.findByProps({'aria-label':'예약 차량·사용자·주소 검색'}).props.onChange({target:{value:'없는 차량'}}));
  assert.equal(rowIds(r).length,0);assert.match(text(r.toJSON()),/검색 결과가 없습니다/);assert.ok(button(r,'전체 (0)'));
+});
+
+test('company purpose filters combine with statutory usage and preserve uncategorized and historical rows in both views',async t=>{
+ const data=reservations.map((r,i)=>({...r,company_purpose_id:i<2?19:null,company_purpose_name:i<2?'현장 점검':null,report_purpose:i===1?'other':'business'}));
+ const {r}=await mount(t,{data});
+ const select=(el,value)=>act(async()=>el.props.onChange({target:{value}}));
+ const company=r.root.findByProps({'aria-label':'회사 운행목적 필터'});
+ const usage=r.root.find(n=>n.type==='label'&&text(n.children).startsWith('운행 용무')).findByType('select');
+ assert.match(text(company.children),/현장 점검/);
+ await select(company,'19');assert.ok(button(r,'전체 (2)'));
+ await select(usage,'business');assert.deepEqual(rowIds(r),['예약 1 상세']);
+ await act(async()=>button(r,'캘린더').props.onClick());
+ assert.equal(r.root.findAllByProps({className:'corporate-calendar-event'}).length,1);
+ await select(company,'none');assert.equal(r.root.findAllByProps({className:'corporate-calendar-event'}).length,3);
 });
 
 test('a reservation refresh error hides stale rows and counts in both list and calendar',async t=>{

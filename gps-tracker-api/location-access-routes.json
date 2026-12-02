@@ -499,6 +499,22 @@
     "class": "non_location",
     "reason": "Account, billing, administrative metadata or mutation acknowledgement; no stored GPS coordinates/track response."
   },
+  "fleet_trip_purposes.rs DELETE /corporate/trip-purposes/:id": {
+    "class": "non_location",
+    "reason": "Company taxonomy item removal or deactivation acknowledgement."
+  },
+  "fleet_trip_purposes.rs GET /corporate/trip-purposes": {
+    "class": "non_location",
+    "reason": "Company purpose names and status; settings managers also receive aggregate reference counts."
+  },
+  "fleet_trip_purposes.rs POST /corporate/trip-purposes": {
+    "class": "non_location",
+    "reason": "Company taxonomy item creation acknowledgement."
+  },
+  "fleet_trip_purposes.rs PUT /corporate/trip-purposes/:id": {
+    "class": "non_location",
+    "reason": "Company taxonomy item update acknowledgement."
+  },
   "fleet_sites.rs GET /corporate/site-groups": {
     "class": "non_location",
     "reason": "Account, billing, administrative metadata or mutation acknowledgement; no stored GPS coordinates/track response."

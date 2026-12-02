@@ -19,6 +19,8 @@ import {tripAssignmentKey,canAssignTrip} from '../lib/tripAssignments';
 import {FleetAccountScope,useFleetAccess,staffCanDrive} from './business/FleetAccess';
 import { BusinessCompanyInfo as InfoTab, BusinessSubscription as SubTab } from './business/BusinessPreferences';
 import { filterTrips, tripReport, tripDistance, monthlyReport, monthDateBounds, purposeLabel } from '../lib/businessExport';
+import CompanyPurposePicker, {usePurposes} from './business/CompanyPurposePicker';
+import FleetTripPurposes from './business/FleetTripPurposes';
 import { BusinessWorkspace, BusinessLocation, useBusinessVehicle, BusinessButton, BusinessError, BusinessEmpty, BusinessSection, BusinessMetrics, BusinessTask, BusinessSettings, BusinessVehicles } from './business/BusinessWorkspace';
 import { tripCompleteness } from '../lib/businessWorkspace';
 import { corporateAttention, corporateVehicleName, terminalName, missingMaintenance } from '../lib/corporateOverview';
@@ -93,7 +95,7 @@ function CorporatePanel({ devices: personalDevices, onMap: personalMap, onDevice
   const sectionNavigation = {
     staff: [['users','사용자 목록'],['organization','부서·직책'],...(access.manage_team?[['audit','변경 이력']]:[])],
     sites: [['sites','지점 목록'],['visits','방문 기록'],...(access.manage_team?[['groups','그룹 관리']]:[])],
-    settings: [['company','회사 정보'],['subscription','이용권 관리']],
+    settings: [['company','회사 정보'],['subscription','이용권 관리'],['purposes','회사 운행목적']],
   };
   const [request, setRequest] = useState(null);
   const [reportDevice, setReportDevice] = useState(null);
@@ -131,7 +133,8 @@ function CorporatePanel({ devices: personalDevices, onMap: personalMap, onDevice
         : !subscription.data ? <SkeletonList count={2} itemHeight={140} />
         : !subscription.data.active ? <SubTab canBuy={access.billing} sub={subscription.data} onChange={updateSub} report />
         : tab === 'report' ? <ReportTab devices={devices} initialDeviceId={reportDevice} initialFilter={reportFilter} /> : <MonthlyReportTab devices={devices} />}</>}
-    {tab === 'settings' && <BusinessSettings activeTab={sectionTabs.settings} onTab={selectSection} hideNavigation company={<InfoTab readOnly={!access.manage_team} />} subscription={subscription.error ? <BusinessError onRetry={subscription.refetch}>이용권 정보를 불러오지 못했습니다.</BusinessError> : <SubTab canBuy={access.billing} sub={subscription.data} onChange={updateSub} />} />}
+    {tab === 'settings' && sectionTabs.settings === 'purposes' && <FleetTripPurposes/>}
+    {tab === 'settings' && sectionTabs.settings !== 'purposes' && <BusinessSettings activeTab={sectionTabs.settings} onTab={selectSection} hideNavigation company={<InfoTab readOnly={!access.manage_team} />} subscription={subscription.error ? <BusinessError onRetry={subscription.refetch}>이용권 정보를 불러오지 못했습니다.</BusinessError> : <SubTab canBuy={access.billing} sub={subscription.data} onChange={updateSub} />} />}
     {vehiclesReady&&editAsset&&<FleetAssetForm asset={editAsset} staff={staff.data||[]} onClose={()=>setEditAsset(null)} onSaved={()=>{setEditAsset(null);assets.refetch();}}/>}
     </>}
   </BusinessWorkspace>;
@@ -238,8 +241,10 @@ function ReportTab({ devices, initialDeviceId, initialFilter }) {
   const chosen=eligible.filter(t=>selected.has(tripAssignmentKey(t)));
   const toggleTrip=t=>{setAssignmentStatus('');setSelected(previous=>{const next=new Set(previous),key=tripAssignmentKey(t);if(next.has(key))next.delete(key);else if(next.size<100)next.add(key);return next;});};
   const completeness = trips ? tripCompleteness(trips) : null;
+  const tripPurposes = new Map((trips || []).filter(t=>t.annotation?.company_purpose_id != null)
+    .map(t=>['company:'+t.annotation.company_purpose_id,t.annotation.company_purpose_name]));
   const exportData = filteredTrips ? tripReport(filteredTrips, {device,info,from,to,
-    filterText: `운전자: ${driverFilter==='all'?'전체':driverFilter==='unassigned'?'미지정':staff.find(s=>String(s.id)===driverFilter)?.name || driverFilter} · 용무: ${purposeLabel[purposeFilter] || '전체'} · 최소 운행: ${Number(minHours) || 0}시간${onlyReview?' · 미확정만':''}${onlyIncomplete?' · 미작성만':''}`,
+    filterText: `운전자: ${driverFilter==='all'?'전체':driverFilter==='unassigned'?'미지정':staff.find(s=>String(s.id)===driverFilter)?.name || driverFilter} · 용무: ${tripPurposes.get(purposeFilter) || purposeLabel[purposeFilter] || '전체'} · 최소 운행: ${Number(minHours) || 0}시간${onlyReview?' · 미확정만':''}${onlyIncomplete?' · 미작성만':''}`,
   }) : null;
   const csvData = filteredTrips ? ntsTripReport(filteredTrips, {device,info,from,to,
     filtered: onlyIncomplete || onlyReview || driverFilter !== 'all' || purposeFilter !== 'all' || Number(minHours) > 0,
@@ -328,6 +333,7 @@ function ReportTab({ devices, initialDeviceId, initialFilter }) {
             </select></label>
             <label>용무<select aria-label="용무 필터" value={filterDraft.purpose} onChange={e => setFilterDraft(d=>({...d,purpose:e.target.value}))}>
               <option value="all">용무 전체</option><option value="commute">출퇴근</option><option value="business">업무</option><option value="other">기타</option><option value="unspecified">미지정</option>
+              {tripPurposes.size>0 && <optgroup label="회사 운행목적">{Array.from(tripPurposes, ([id,name])=><option key={id} value={id}>{name}</option>)}</optgroup>}
             </select></label>
             <label>최소 운행시간 (시간)<input aria-label="최소 운행시간" type="number" placeholder="제한 없음" value={filterDraft.minHours} step="0.5" min="0" onChange={e => setFilterDraft(d=>({...d,minHours:e.target.value}))}/></label>
             {draftHoursInvalid&&<p role="alert">최소 운행시간은 0 이상의 숫자로 입력해 주세요.</p>}
@@ -501,6 +507,7 @@ function TripRow({ t, date, dailyKm, onEdit, onEvidence, selected, onSelect, sel
       <td style={st.td}>{time}</td><td style={st.td}><span className="fleet-quality-status" data-state={t.quality?.status}>{qualityLabel(t)}{t.correction_id?" · 보정":""}</span>{!reportIncluded(t)&&<small style={{display:"block"}}>합계 제외</small>}</td>
       <td style={st.td}>
         {PURPOSE_LABEL[purpose] || '미지정'}
+        {ann.company_purpose_name && <div className="corporate-trip-note">{ann.company_purpose_name}</div>}
         {purpose === 'other' && ann.purpose_note && (
           <div className="corporate-trip-note" style={{ fontSize: 10, color: 'var(--text-3)' }}>{ann.purpose_note}</div>
         )}
@@ -552,6 +559,8 @@ function TripRow({ t, date, dailyKm, onEdit, onEvidence, selected, onSelect, sel
 function TripEditorModal({ trip, staff, deviceId, onClose, onSaved }) {
   const ann = trip.annotation || {};
   const [purpose, setPurpose]      = useState(ann.purpose || 'unspecified');
+  const initialCompanyPurpose = String(ann.company_purpose_id ?? '');
+  const [companyPurpose,setCompanyPurpose] = useState(initialCompanyPurpose);
   const [purposeNote, setPurposeNote] = useState(ann.purpose_note || '');
   const access=useFleetAccess();
   const [driverId, setDriverId]    = useState(ann.driver_staff_id || (!access.manage_reports?access.staff_id:''));
@@ -579,6 +588,7 @@ function TripEditorModal({ trip, staff, deviceId, onClose, onSaved }) {
         trip_started_at: trip.source_started_at || trip.started_at,
         expected_version: ann.updated_at || "new",
         purpose,
+        ...(companyPurpose !== initialCompanyPurpose ? {company_purpose_id: companyPurpose ? Number(companyPurpose) : null} : {}),
         purpose_note: purpose === 'other' ? (purposeNote.trim() || null) : null,
         driver_staff_id: driverId ? parseInt(driverId, 10) : null,
         fuel_liters: fuelLiters.trim() ? parseFloat(fuelLiters) : null,
@@ -614,6 +624,7 @@ function TripEditorModal({ trip, staff, deviceId, onClose, onSaved }) {
         </div>
 
         <fieldset className="corporate-editor-fields" disabled={busy} aria-busy={busy}>
+          <CompanyPurposePicker value={companyPurpose} onChange={setCompanyPurpose} initialId={ann.company_purpose_id} initialName={ann.company_purpose_name}/>
           {/* 용무 */}
           <Field label="용무">
             <div className="corporate-editor-options">
@@ -741,6 +752,8 @@ const RESV_STATUS = {
 
 function ReservationsTab({ devices, request }) {
   const [statusFilter, setStatusFilter] = useState('active');   // active | all | completed | cancelled
+  const purposes = usePurposes();
+  const [companyFilter,setCompanyFilter] = useState('');
   const [usageFilter, setUsageFilter] = useState('');
   const [query, setQuery] = useState('');
   const [detailId, setDetailId] = useState(null);
@@ -775,7 +788,14 @@ function ReservationsTab({ devices, request }) {
   }, [viewMode, calYm, reservationDay]);
   const { data: allReservations, isLoading: loading, error: qError, refetch } = useReservations(resvParams, {refetchInterval: 60_000});
   const searchTerm = query.trim().toLocaleLowerCase('ko-KR');
+  const companyOptions = new Map((purposes.data || []).map(p => [String(p.id), p.name + (p.active ? '' : ' (사용 중지)')]));
+  for (const booking of allReservations || []) {
+    if (booking.company_purpose_id != null && !companyOptions.has(String(booking.company_purpose_id))) {
+      companyOptions.set(String(booking.company_purpose_id), booking.company_purpose_name);
+    }
+  }
   const searched = allReservations?.filter(r =>
+    (!companyFilter || (companyFilter === 'none' ? r.company_purpose_id == null : String(r.company_purpose_id) === companyFilter)) &&
     (!usageFilter || (r.report_purpose || 'unspecified') === usageFilter) &&
     [r.vehicle_name,r.device_name,r.license_plate,r.driver_name,r.destination_address].join(' ').toLocaleLowerCase('ko-KR').includes(searchTerm));
   const list = searched?.filter(r => viewMode === 'calendar' || statusFilter === 'all' || (statusFilter === 'active' ? ['planned', 'in_progress'].includes(r.status) : r.status === statusFilter));
@@ -818,6 +838,12 @@ function ReservationsTab({ devices, request }) {
               {Object.entries(PURPOSE_LABEL).map(([value,label])=><option key={value} value={value}>{label}</option>)}
             </select>
           </label>
+          <label className="corporate-reservation-usage">회사 운행목적
+            <select aria-label="회사 운행목적 필터" value={companyFilter} onChange={e=>setCompanyFilter(e.target.value)}>
+              <option value="">전체</option><option value="none">미분류</option>
+              {Array.from(companyOptions, ([id,name])=><option key={id} value={id}>{name}</option>)}
+            </select>
+          </label>
           {viewMode==='calendar' && <input className="corporate-reservation-month" type="month" aria-label="예약 조회 월" value={calYm} onChange={e=>setCalYm(e.target.value||calYm)}/>}
           <BusinessButton primary icon="plus" onClick={()=>setEditing('new')}>새 예약</BusinessButton>
         </div>
@@ -828,6 +854,7 @@ function ReservationsTab({ devices, request }) {
           <span className="corporate-reservation-hint">{viewMode==='list'?'최근 7일 ~ 향후 60일':'선택한 달과 전후 7일'} · 등록 차량 {devices.length}대</span>
         </div>
       </div>
+      {purposes.error && <BusinessError onRetry={purposes.refetch}>회사 운행목적 목록을 불러오지 못했습니다.</BusinessError>}
       {error && <BusinessError onRetry={refetch}>예약 정보를 불러오지 못했습니다.</BusinessError>}
       {loading && !list && <SkeletonList count={3} itemHeight={64}/>}
       {!error && viewMode==='list' && list && <section className="corporate-reservation-ledger">
@@ -835,7 +862,7 @@ function ReservationsTab({ devices, request }) {
           <table className="corporate-reservation-table"><thead><tr><th scope="col">상태</th><th scope="col">차량</th><th scope="col">사용자</th><th scope="col">시작 일시</th><th scope="col">종료 일시</th><th scope="col">목적·메모</th><th scope="col">관리</th></tr></thead>
             <tbody>{list.map(r=><ReservationRow key={r.id} r={r} onDetail={()=>setDetailId(r.id)} onDelete={()=>cancelReservation(r.id)}/>)}</tbody>
           </table>
-          {!list.length&&<BusinessEmpty title={searchTerm || usageFilter?'검색 결과가 없습니다.':'예약이 없습니다.'}>{searchTerm || usageFilter?'검색어, 운행 용무 또는 상태를 변경해 주세요.':'새 예약을 등록하거나 조회 상태를 변경해 주세요.'}</BusinessEmpty>}
+          {!list.length&&<BusinessEmpty title={searchTerm || usageFilter || companyFilter?'검색 결과가 없습니다.':'예약이 없습니다.'}>{searchTerm || usageFilter || companyFilter?'검색어나 필터를 변경해 주세요.':'새 예약을 등록하거나 조회 상태를 변경해 주세요.'}</BusinessEmpty>}
         </div>
         <footer className="corporate-reservation-footer">{list.length}건</footer>
       </section>}
@@ -851,6 +878,7 @@ function ReservationDetails({booking,vehicle,onClose,onEdit,onCancel,cancelling}
   const state = RESV_STATUS[booking.status] || RESV_STATUS.planned;
   const facts = [
     ['운전자', booking.driver_name || '미지정'],
+    ['회사 운행목적', booking.company_purpose_name || '미분류'],
     ['운행기록부 용무', PURPOSE_LABEL[booking.report_purpose] || '미지정'],
     ['시작 (KST)', kstDateTime(booking.starts_at)],
     ['종료 (KST)', kstDateTime(booking.ends_at)],
@@ -883,7 +911,7 @@ function ReservationRow({r,onDetail,onDelete}) {
     <td><span className="corporate-reservation-badge" style={{color:state.color,background:state.bg}}>{state.label}</span>{imminent&&<small className="corporate-reservation-alert">{untilStart===0?'지금 시작':untilStart+'분 후 시작'}</small>}{returning&&<small className="corporate-reservation-alert">{untilEnd===0?'지금 반납':untilEnd+'분 후 반납'}</small>}</td>
     <td><strong>{r.vehicle_name||r.device_name||'차량'}</strong>{r.license_plate&&<small>{r.license_plate}</small>}</td>
     <td>{r.driver_name||'미지정'}</td><td>{kstDateTime(r.starts_at)}</td><td>{kstDateTime(r.ends_at)}</td>
-    <td><span>{r.purpose||'—'}</span>{r.destination_address&&<small>{r.destination_address}</small>}{r.note&&<small>{r.note}</small>}</td>
+    <td><span>{r.purpose||'—'}</span>{r.company_purpose_name&&<small>{r.company_purpose_name}</small>}{r.destination_address&&<small>{r.destination_address}</small>}{r.note&&<small>{r.note}</small>}</td>
     <td><div className="corporate-reservation-row-actions"><BusinessButton onClick={onDetail} aria-label={`예약 ${r.id} 상세`} aria-haspopup="dialog">상세</BusinessButton>{r.status!=='cancelled'&&<BusinessButton onClick={onDelete} aria-label={`예약 ${r.id} 취소`}>취소</BusinessButton>}</div></td>
   </tr>;
 }
@@ -1043,6 +1071,8 @@ function ReservationDialog({ init, presetDate, devices, staff, onClose, onSaved 
   const [endsAt,   setEndsAt]   = useState(init ? isoToLocal(init.ends_at)   : isoToLocal(new Date(defaultStart().getTime() + 3600_000).toISOString()));
   const [purpose,  setPurpose]  = useState(init?.purpose ?? '');
   const [address, setAddress] = useState(init?.destination_address ?? '');
+  const initialCompanyPurpose = String(init?.company_purpose_id ?? '');
+  const [companyPurpose,setCompanyPurpose] = useState(initialCompanyPurpose);
   const [reportPurpose,setReportPurpose]=useState(init?.report_purpose || '');
   const [note,     setNote]     = useState(init?.note ?? '');
   const [status,   setStatus]   = useState(init?.status ?? 'planned');
@@ -1078,6 +1108,7 @@ function ReservationDialog({ init, presetDate, devices, staff, onClose, onSaved 
       ends_at:         end,
       purpose:         purpose.trim() || null,
       ...(destination !== (init?.destination_address ?? '') ? { destination_address: destination || null } : {}),
+      ...(companyPurpose !== initialCompanyPurpose ? {company_purpose_id: companyPurpose ? Number(companyPurpose) : null} : {}),
       report_purpose: reportPurpose || null,
       note:            note.trim() || null,
       status,
@@ -1126,6 +1157,7 @@ function ReservationDialog({ init, presetDate, devices, staff, onClose, onSaved 
           </FormField>
         </div>
 
+        <CompanyPurposePicker value={companyPurpose} onChange={setCompanyPurpose} initialId={init?.company_purpose_id} initialName={init?.company_purpose_name}/>
         <FormField label="운행기록부 용무 (선택)">
           <Select value={reportPurpose} onChange={e=>setReportPurpose(e.target.value)}><option value="">미지정</option><option value="commute">출퇴근</option><option value="business">업무</option><option value="other">기타</option></Select>
         </FormField>

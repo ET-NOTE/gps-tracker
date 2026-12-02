@@ -35,6 +35,8 @@ struct Input {
     starts_at: DateTime<Utc>,
     ends_at: DateTime<Utc>,
     purpose: Option<String>,
+    #[serde(default, deserialize_with = "super::fleet_trip_purposes::read_link")]
+    company_purpose_id: Option<Option<i64>>,
     report_purpose: Option<String>,
     note: Option<String>,
     #[serde(default, deserialize_with = "present_text")]
@@ -58,7 +60,7 @@ fn destination_address(value: Option<Option<String>>) -> AppResult<Option<Option
     Ok(Some(value))
 }
 
-const ROW:&str="SELECT to_jsonb(r)||jsonb_build_object('vehicle_name',v.name,'license_plate',v.license_plate,'driver_name',COALESCE(r.driver_name_snapshot,s.name),'vehicle_id',r.fleet_vehicle_id) FROM vehicle_reservations r JOIN fleet_vehicles v ON v.id=r.fleet_vehicle_id AND v.owner_id=r.user_id LEFT JOIN staff s ON s.id=r.driver_staff_id AND s.user_id=r.user_id";
+const ROW:&str="SELECT to_jsonb(r)||jsonb_build_object('vehicle_name',v.name,'license_plate',v.license_plate,'driver_name',COALESCE(r.driver_name_snapshot,s.name),'vehicle_id',r.fleet_vehicle_id,'company_purpose_name',p.name) FROM vehicle_reservations r JOIN fleet_vehicles v ON v.id=r.fleet_vehicle_id AND v.owner_id=r.user_id LEFT JOIN staff s ON s.id=r.driver_staff_id AND s.user_id=r.user_id LEFT JOIN fleet_trip_purposes p ON p.owner_id=r.user_id AND p.id=r.company_purpose_id";
 async fn list(
     State(state): State<AppState>,
     user: AuthUser,
@@ -208,19 +210,24 @@ async fn save(
             .as_ref()
             .and_then(|r| r["destination_address"].as_str().map(str::to_owned))
     });
+    let previous = before
+        .as_ref()
+        .and_then(|r| r["company_purpose_id"].as_i64());
+    let purpose_id = input.company_purpose_id.unwrap_or(previous);
+    super::fleet_trip_purposes::validate_link(&mut tx, owner, purpose_id, previous).await?;
     let saved: i64 = if let Some(id) = id {
-        sqlx::query_scalar("UPDATE vehicle_reservations SET fleet_vehicle_id=$3,device_id=NULL,driver_staff_id=$4,starts_at=$5,ends_at=$6,purpose=$7,note=$8,status=$9,report_purpose=$10,destination_address=$11,alerted_at=CASE WHEN starts_at IS DISTINCT FROM $5 OR fleet_vehicle_id IS DISTINCT FROM $3 THEN NULL ELSE alerted_at END,ended_alerted_at=CASE WHEN ends_at IS DISTINCT FROM $6 OR fleet_vehicle_id IS DISTINCT FROM $3 THEN NULL ELSE ended_alerted_at END,updated_at=clock_timestamp() WHERE id=$1 AND user_id=$2 RETURNING id")
-            .bind(id).bind(owner).bind(input.vehicle_id).bind(input.driver_staff_id).bind(input.starts_at).bind(input.ends_at).bind(input.purpose).bind(input.note).bind(status).bind(input.report_purpose).bind(address).fetch_one(&mut *tx).await.map_err(booking_error)?
+        sqlx::query_scalar("UPDATE vehicle_reservations SET fleet_vehicle_id=$3,device_id=NULL,driver_staff_id=$4,starts_at=$5,ends_at=$6,purpose=$7,note=$8,status=$9,report_purpose=$10,destination_address=$11,company_purpose_id=$12,alerted_at=CASE WHEN starts_at IS DISTINCT FROM $5 OR fleet_vehicle_id IS DISTINCT FROM $3 THEN NULL ELSE alerted_at END,ended_alerted_at=CASE WHEN ends_at IS DISTINCT FROM $6 OR fleet_vehicle_id IS DISTINCT FROM $3 THEN NULL ELSE ended_alerted_at END,updated_at=clock_timestamp() WHERE id=$1 AND user_id=$2 RETURNING id")
+            .bind(id).bind(owner).bind(input.vehicle_id).bind(input.driver_staff_id).bind(input.starts_at).bind(input.ends_at).bind(input.purpose).bind(input.note).bind(status).bind(input.report_purpose).bind(address).bind(purpose_id).fetch_one(&mut *tx).await.map_err(booking_error)?
     } else {
-        sqlx::query_scalar("INSERT INTO vehicle_reservations(user_id,fleet_vehicle_id,driver_staff_id,starts_at,ends_at,purpose,note,status,report_purpose,destination_address) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id")
-            .bind(owner).bind(input.vehicle_id).bind(input.driver_staff_id).bind(input.starts_at).bind(input.ends_at).bind(input.purpose).bind(input.note).bind(status).bind(input.report_purpose).bind(address).fetch_one(&mut *tx).await.map_err(booking_error)?
+        sqlx::query_scalar("INSERT INTO vehicle_reservations(user_id,fleet_vehicle_id,driver_staff_id,starts_at,ends_at,purpose,note,status,report_purpose,destination_address,company_purpose_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id")
+            .bind(owner).bind(input.vehicle_id).bind(input.driver_staff_id).bind(input.starts_at).bind(input.ends_at).bind(input.purpose).bind(input.note).bind(status).bind(input.report_purpose).bind(address).bind(purpose_id).fetch_one(&mut *tx).await.map_err(booking_error)?
     };
     let row: Value = sqlx::query_scalar(&format!("{ROW} WHERE r.id=$1 AND r.user_id=$2"))
         .bind(saved)
         .bind(owner)
         .fetch_one(&mut *tx)
         .await?;
-    sqlx::query("INSERT INTO fleet_vehicle_audit(owner_id,vehicle_id,action,before_value,after_value) VALUES($1,$2,'reservation',$3::jsonb - 'destination_address',$4::jsonb - 'destination_address')").bind(owner).bind(input.vehicle_id).bind(before).bind(&row).execute(&mut *tx).await?;
+    sqlx::query("INSERT INTO fleet_vehicle_audit(owner_id,vehicle_id,action,before_value,after_value) VALUES($1,$2,'reservation',$3::jsonb - 'destination_address',$4::jsonb - 'destination_address' - 'company_purpose_name')").bind(owner).bind(input.vehicle_id).bind(before).bind(&row).execute(&mut *tx).await?;
     tx.commit().await?;
     Ok(row)
 }

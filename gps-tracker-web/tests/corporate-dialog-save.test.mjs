@@ -35,7 +35,7 @@ async function components({save=async()=>{},view='list'}={}) {
  const write=(kind,payload)=>{calls.push({kind,payload});return save(kind,payload);};
  const mocks={
   Modal,Button,BusinessButton:Button,FormField:Field,Input:props=>React.createElement('input',props),Select:({children,...props})=>React.createElement('select',props,children),
-  useFleetAccess:()=>({manage_reports:true,staff_id:3}),staffCanDrive:()=>true,
+  usePurposes:()=>({data:[]}),useFleetAccess:()=>({manage_reports:true,staff_id:3}),staffCanDrive:()=>true,
   useCreateFleetReservation:()=>({isPending:false,mutateAsync:payload=>write('create',payload)}),
   useUpdateFleetReservation:()=>({isPending:false,mutateAsync:payload=>write('update',payload)}),
   useCancelFleetReservation:()=>({mutateAsync:noop}),

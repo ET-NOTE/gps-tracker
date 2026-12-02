@@ -19,6 +19,12 @@ test('trip exports use the same AND filters, including unassigned and minimum du
   const csv=reportCsv(r);assert.ok(csv.startsWith('\uFEFF'));assert.ok(csv.includes('"쉼표, ""따옴표""\n줄 바꿈"'));
   assert.ok(!csv.includes('출퇴근'));assert.ok(r.summary.includes('4.20 km'));
 });
+test('company purpose selects trip rows independently of their statutory classification',()=>{
+  const data=trips.map((trip,i)=>({...trip,annotation:i<2?{...trip.annotation,company_purpose_id:7}:null}));
+  assert.deepEqual(filterTrips(data,{purpose:'company:7'}),data.slice(0,2));
+  assert.deepEqual(filterTrips(data,{purpose:'company:7',driver:'2'}),[data[0]]);
+  assert.deepEqual(filterTrips(data,{purpose:'commute'}),[data[1]]);
+});
 test('CSV escapes formula-like text while preserving negative numeric settlements',()=>{
   for(const text of ['=1+1',' @SUM(1)','\t+1','-2+3']) assert.ok(csvCell(text).startsWith('"\''));
   assert.equal(csvCell(-20000),'"-20000"');assert.equal(csvCell(null),'""');

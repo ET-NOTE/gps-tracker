@@ -16,6 +16,7 @@ pub mod fleet_sites;
 mod fleet_subject_readers;
 pub mod fleet_team;
 pub mod fleet_trip_assignment;
+pub mod fleet_trip_purposes;
 pub mod fleet_trip_quality;
 pub mod fleet_vehicles;
 pub mod geofences;
@@ -81,6 +82,7 @@ pub fn build_router(state: AppState) -> Router {
         .merge(fleet_sites::router())
         .merge(fleet_expenses::router())
         .merge(fleet_reservations::router())
+        .merge(fleet_trip_purposes::router())
         .merge(fleet_trip_assignment::router())
         .merge(fleet_trip_quality::router())
         .merge(rentcar::router())

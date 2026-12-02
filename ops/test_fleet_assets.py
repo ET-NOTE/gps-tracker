@@ -15,9 +15,10 @@ def jwt(user):
  enc=lambda v:base64.urlsafe_b64encode(json.dumps(v).encode()).rstrip(b'=')
  raw=enc({'alg':'HS256','typ':'JWT'})+b'.'+enc({'sub':str(user),'typ':'access','iat':int(time.time()),'exp':int(time.time())+1800})
  return (raw+b'.'+base64.urlsafe_b64encode(hmac.new(env['JWT_SECRET'].encode(),raw,hashlib.sha256).digest()).rstrip(b'=')).decode()
-def call(user,method,path,body=None,expected=200,binary=False):
+def call(user,method,path,body=None,expected=200,binary=False,fleet_owner=None):
  data=json.dumps(body).encode() if body is not None else None
  r=urllib.request.Request(base+'/gps-tracker/api/v1'+path,data=data,method=method,headers={'Authorization':'Bearer '+jwt(user),'Content-Type':'application/json'})
+ if fleet_owner is not None:r.add_header('X-Fleet-Owner',str(fleet_owner))
  try:
   with urllib.request.urlopen(r,timeout=70) as res:code=res.status;data=res.read()
  except urllib.error.HTTPError as e:code=e.code;data=e.read()
@@ -36,6 +37,48 @@ def create(owner,name):return call(owner,'POST','/corporate/vehicles',{'name':na
 def connect(owner,v,ids,primary=None,expected=200):return call(owner,'PUT',f"/corporate/vehicles/{v['id']}/bindings",dict(device_ids=ids,primary_device_id=primary,updated_at=v['updated_at']),expected=expected)
 def vehicle(owner,id):return call(owner,'GET',f'/corporate/vehicles/{id}')
 def check(label,condition=True):assert condition,label;checks.append(label)
+
+def check_company_purposes(owner, other, path, booking):
+ catalog='/corporate/trip-purposes'
+ fields={'name':'  현장   점검  ','active':True}
+ purpose=call(owner,'POST',catalog,fields)
+ other_purpose=call(other,'POST',catalog,fields)
+ ident=purpose['id']
+ item=f'{catalog}/{ident}'
+ def remove(record):
+  return call(owner,'DELETE',f"{catalog}/{record['id']}?"+urllib.parse.urlencode({'updated_at':record['updated_at']}))
+ check('companies have independent normalized names',purpose['name']=='현장 점검' and ident!=other_purpose['id'])
+ call(owner,'POST',catalog,fields,409)
+ call(owner,'PUT',path,dict(booking,company_purpose_id=other_purpose['id']),400)
+ check('catalog uniqueness and company ownership enforced')
+ member=sql("INSERT INTO staff(user_id,name,active,access_role) VALUES(%s,'Test member',true,'member') RETURNING id",(owner,))
+ sql("INSERT INTO fleet_staff_accounts(owner_id,staff_id,account_id) VALUES(%s,%s,%s)",(owner,member,other))
+ shared=call(other,'GET',catalog,fleet_owner=owner)
+ check('delegated member reads company names without aggregate counts',
+       [p['id'] for p in shared]==[ident] and shared[0]['reservation_count'] is None and shared[0]['trip_count'] is None)
+ call(other,'POST',catalog,fields,403,fleet_owner=owner)
+ call(other,'PUT',item,dict(fields,updated_at=purpose['updated_at']),403,fleet_owner=owner)
+ sql("UPDATE staff SET access_role='admin' WHERE id=%s",(member,))
+ edited=call(other,'PUT',item,dict(name='정기 점검',active=True,updated_at=purpose['updated_at']),fleet_owner=owner)
+ call(owner,'PUT',item,dict(fields,updated_at=purpose['updated_at']),409)
+ check('delegated admin edits while stale updates are rejected',edited['name']=='정기 점검')
+ body=dict(booking,report_purpose='business',destination_address='합성 주소')
+ linked=call(owner,'PUT',path,dict(body,company_purpose_id=ident))
+ check('booking keeps statutory usage and address alongside selected company purpose',
+       linked['company_purpose_name']==edited['name'] and linked['report_purpose']=='business' and linked['destination_address']=='합성 주소')
+ check('owner sees own aggregate count',call(owner,'GET',catalog)[0]['reservation_count']==1)
+ check('delete archives a referenced purpose',remove(edited)['archived'])
+ old=call(owner,'PUT',path,body)
+ check('older clients preserve disabled purpose',old['company_purpose_id']==ident and old['company_purpose_name']==edited['name'])
+ assert call(owner,'PUT',path,dict(body,company_purpose_id=ident))['company_purpose_id']==ident
+ cleared=call(owner,'PUT',path,dict(body,company_purpose_id=None))
+ check('explicitly clearing the purpose preserves statutory usage',cleared['company_purpose_id'] is None and cleared['report_purpose']=='business')
+ call(owner,'PUT',path,dict(body,company_purpose_id=ident),400)
+ current=call(owner,'GET',catalog)[0]
+ check('inactive purpose cannot be assigned again; unused purpose can be deleted',not remove(current)['archived'] and not call(owner,'GET',catalog))
+ sql('DELETE FROM fleet_staff_accounts WHERE owner_id=%s AND staff_id=%s',(owner,member))
+ sql('DELETE FROM staff WHERE id=%s',(member,))
+
 try:
  for label in ('a','b'):
   users.append(sql("INSERT INTO users(email,password_hash,display_name,phone) VALUES(%s,'test-only','Fleet regression','01000000000') RETURNING id",(f'fleet-{run}-{label}@example.invalid',)))
@@ -100,6 +143,7 @@ try:
  check('200 Unicode characters survive legacy and rejected edits',next(row for row in saved_rows if row['id']==r['id'])['destination_address']==address)
  other_bookings=call(b,'GET','/corporate/vehicle-reservations?from=2027-01-01T00:00:00Z&to=2027-02-01T00:00:00Z')
  check('other company cannot list booking address',all(row['id']!=r['id'] for row in other_bookings))
+ check_company_purposes(a,b,path,booking)
  extra=call(a,'POST','/corporate/vehicle-reservations',dict(booking,vehicle_id=va['id'],destination_address=' 테스트 도로 10 '))
  check('new booking stores trimmed address',extra['destination_address']=='테스트 도로 10')
  call(a,'DELETE',f"/corporate/vehicle-reservations/{extra['id']}")
@@ -147,7 +191,21 @@ try:
  check('telemetry identity and samples unchanged',sql('SELECT count(*) FROM location_records WHERE device_id=%s AND user_id=%s',(d1,a))==original_count)
  # Historical annotations stay editable by the old vehicle owner after SIM release.
  trip=atrips[0]
- call(a,'PATCH',f"/corporate/vehicles/{va['id']}/trips/annotation",dict(binding_id=trip['binding_id'],source_device_id=d1,trip_started_at=trip['source_started_at'],purpose='business',note='역사 보존'))
+ trip_path=f"/corporate/vehicles/{va['id']}/trips/annotation"
+ annotation=dict(binding_id=trip['binding_id'],source_device_id=d1,trip_started_at=trip['source_started_at'],purpose='business',note='역사 보존')
+ catalog='/corporate/trip-purposes'
+ category=call(a,'POST',catalog,dict(name='운행 점검',active=True))
+ other_category=call(b,'GET',catalog)[0]
+ call(a,'PATCH',trip_path,dict(annotation,company_purpose_id=other_category['id']),400)
+ call(a,'PATCH',trip_path,dict(annotation,company_purpose_id=category['id']))
+ actual=call(a,'GET',f"/corporate/vehicles/{va['id']}"+suffix)[0]['annotation']
+ check('historic trip reads selected local purpose and original statutory usage',actual['company_purpose_name']=='운행 점검' and actual['purpose']=='business')
+ archived=call(a,'DELETE',f"{catalog}/{category['id']}?"+urllib.parse.urlencode({'updated_at':category['updated_at']}))
+ call(a,'PATCH',trip_path,annotation)
+ check('trip reference survives deactivation and legacy annotation edit',archived['archived'] and call(a,'GET',catalog)[0]['trip_count']==1)
+ call(a,'PATCH',trip_path,dict(annotation,company_purpose_id=None))
+ call(a,'PATCH',trip_path,dict(annotation,company_purpose_id=category['id']),400)
+ check('clearing disabled trip classification retains original statute',call(a,'GET',f"/corporate/vehicles/{va['id']}"+suffix)[0]['annotation']['company_purpose_id'] is None)
  check('historical annotation survives SIM ownership change',sql('SELECT purpose FROM trip_annotations WHERE device_id=%s AND user_id=%s',(d1,a))=='business')
  # Reusing the SIM for the other account cannot expose the old account's events.
  foreign=connect(b,foreign,[d1],d1)
@@ -201,5 +259,6 @@ finally:
   cur.execute('DELETE FROM fleet_vehicles WHERE owner_id=ANY(%s)',(users,))
   cur.execute('DELETE FROM devices WHERE id=ANY(%s)',(devices,))
   cur.execute('DELETE FROM privacy_account_controls WHERE user_id=ANY(%s)',(users,))
+  cur.execute('DELETE FROM privacy_company_link_history WHERE company_owner_id=ANY(%s) AND subject_id=ANY(%s)',(users,users))
   cur.execute('DELETE FROM users WHERE id=ANY(%s)',(users,))
  db.close()

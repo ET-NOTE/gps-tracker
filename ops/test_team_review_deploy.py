@@ -57,9 +57,9 @@ class ReleaseSwitchTest(unittest.TestCase):
                 self.assertIn("/car-images/model.jpg", dict(files))
                 version = json.loads((web / "version.json").read_text())
                 self.assertEqual(version["api_release"], plan.previous_api if web_only else plan.name)
-                self.assertEqual(version["schema"], 135 if migration_set == "1..115,135" else 115)
-                if migration_set == "1..115,135":
-                    self.assertEqual(version["migration_count"], 116)
+                self.assertEqual(version["schema"], 115 if migration_set == "1..115" else 135)
+                if migration_set != "1..115":
+                    self.assertEqual(version["migration_count"], {"1..115,135":116, "1..115,118,135":117}[migration_set])
                 self.assertEqual(release, plan)
                 if fail_public_check:
                     raise RuntimeError("public check failed")
@@ -98,7 +98,8 @@ class ReleaseSwitchTest(unittest.TestCase):
     def test_reservation_web_and_fallback_use_the_sparse_ledger(self):
         for fail in (False, True):
             with self.subTest(fail_public_check=fail):
-                self.exercise_switch(fail, web_only=True, migration_set="1..115,135")
+                for ledger in ("1..115,135", "1..115,118,135"):
+                    self.exercise_switch(fail, web_only=True, migration_set=ledger)
 
 
 if __name__ == "__main__":

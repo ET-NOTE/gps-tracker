@@ -18,7 +18,8 @@ export function filterTrips(trips, { driver = 'all', purpose = 'all', minHours =
   const minutes = Math.max(0, num(minHours) * 60);
   return trips.filter(t => (driver === 'all' || (driver === 'unassigned'
     ? t.annotation?.driver_staff_id == null && !t.annotation?.driver_name?.trim() : String(t.annotation?.driver_staff_id) === String(driver)))
-    && (purpose === 'all' || (t.annotation?.purpose || 'unspecified') === purpose)
+    && (purpose === 'all' || (t.annotation?.purpose || 'unspecified') === purpose
+      || (t.annotation?.company_purpose_id != null && purpose === 'company:'+t.annotation.company_purpose_id))
     && num(t.duration_min) >= minutes);
 }
 
