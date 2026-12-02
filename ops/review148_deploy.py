@@ -1,10 +1,11 @@
-"""Install the team-review 148 API and web on the existing schema 115."""
+"""Install a verified team-review web/API pair on the existing schema 115."""
 import argparse
 import datetime
 import fcntl
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import socket
@@ -12,20 +13,55 @@ import subprocess
 import tarfile
 import time
 import urllib.request
+from dataclasses import dataclass
 
 
-RELEASE = "review148-20261119-r1"
-SOURCE = "a0e945d91de633cc82d927161edebbd783ab1ef5"
-ARTIFACTS = Path("/var/lib/gps-team-review") / RELEASE
+@dataclass(frozen=True)
+class Release:
+    name: str
+    source: str
+    previous_web: str
+    previous_api: str
+    old_digest: str
+    new_digest: str
+    web_digest: str
+
+    def __post_init__(self):
+        for name in (self.name, self.previous_web, self.previous_api):
+            if not re.fullmatch(r"[a-z][a-z0-9-]{1,80}", name):
+                raise ValueError("invalid release name")
+        if self.name in (self.previous_web, self.previous_api):
+            raise ValueError("release must be distinct from baseline")
+        for digest, width in [(self.source, 40), (self.old_digest, 64), (self.new_digest, 64), (self.web_digest, 64)]:
+            if not re.fullmatch("[0-9a-f]{" + str(width) + "}", digest):
+                raise ValueError("invalid source or artifact digest")
+
+    @property
+    def artifacts(self):
+        return Path("/var/lib/gps-team-review") / self.name
+
+    @property
+    def old_web(self):
+        return Path("/home/mmm/releases") / self.previous_web / "web"
+
+    @property
+    def new_web(self):
+        return Path("/home/mmm/releases") / self.name / "web"
+
+    @property
+    def backup(self):
+        return Path("/home/mmm/backups") / self.name
+
+
+REVIEW148 = Release(
+    name="review148-20261119-r1", source="a0e945d91de633cc82d927161edebbd783ab1ef5",
+    previous_web="review146-20261118-r1", previous_api="runtime145-20261118-r1",
+    old_digest="b0765d1d8e0fd44188cb6856468cd15926b75635e4597cafbfc20371816a060d",
+    new_digest="505f0db32306271560a7c1aa6037db0fe54936d85907f57005b14d59206ea0d7",
+    web_digest="c0941b0db13bf1467b64e987e8b87210e02995c550e8ad0557a1348595fdf14c",
+)
 API = Path("/home/mmm/projects/gps-tracker-api/bin/gps-tracker-api")
 WEB = Path("/home/mmm/gps-tracker-web/dist-root")
-OLD_WEB = Path("/home/mmm/releases/review146-20261118-r1/web")
-NEW_WEB = OLD_WEB.parent.parent / RELEASE / "web"
-BACKUP = Path("/home/mmm/backups") / RELEASE
-PREVIOUS = "runtime145-20261118-r1"
-OLD_API = "b0765d1d8e0fd44188cb6856468cd15926b75635e4597cafbfc20371816a060d"
-NEW_API = "505f0db32306271560a7c1aa6037db0fe54936d85907f57005b14d59206ea0d7"
-WEB_ARCHIVE = "c0941b0db13bf1467b64e987e8b87210e02995c550e8ad0557a1348595fdf14c"
 MIGRATIONS = "68890bce05837d65c26ffb342b847c555276891cf8e4a4948cb982372735a932"
 
 
@@ -60,23 +96,23 @@ def check_migrations():
     require(subprocess.check_output(prefix + ["SELECT count(*) FROM _sqlx_migrations WHERE NOT success"]).strip() == b"0", "unsuccessful migration")
 
 
-def preflight():
-    require(WEB.is_symlink() and WEB.resolve() == OLD_WEB and sha(API) == OLD_API, "baseline release changed")
-    require(sha(ARTIFACTS / "gps-tracker-api") == NEW_API, "API artifact mismatch")
-    require(sha(ARTIFACTS / "web.tar.gz") == WEB_ARCHIVE, "web artifact mismatch")
-    require(not NEW_WEB.parent.exists() and not BACKUP.exists(), "release already staged or used")
+def preflight(plan):
+    require(WEB.is_symlink() and WEB.resolve() == plan.old_web and sha(API) == plan.old_digest, "baseline release changed")
+    require(sha(plan.artifacts / "gps-tracker-api") == plan.new_digest, "API artifact mismatch")
+    require(sha(plan.artifacts / "web.tar.gz") == plan.web_digest, "web artifact mismatch")
+    require(not plan.new_web.parent.exists() and not plan.backup.exists(), "release already staged or used")
     check_migrations()
-    return local_health(PREVIOUS)
+    return local_health(plan.previous_api)
 
 
-def set_web(target):
-    pending = WEB.with_name(".dist-root-" + RELEASE)
+def set_web(plan, target):
+    pending = WEB.with_name(".dist-root-" + plan.name)
     pending.symlink_to(target, target_is_directory=True)
     os.replace(pending, WEB)
 
 
-def set_api(source, digest):
-    pending = API.with_name("." + RELEASE + ".tmp")
+def set_api(plan, source, digest):
+    pending = API.with_name("." + plan.name + ".tmp")
     with source.open("rb") as src, pending.open("xb") as dst:
         shutil.copyfileobj(src, dst)
     require(sha(pending) == digest, "API copy mismatch")
@@ -86,12 +122,12 @@ def set_api(source, digest):
     subprocess.run(["systemctl", "restart", "gps-tracker-api"], check=True)
 
 
-def prepare_web():
-    NEW_WEB.mkdir(parents=True)
-    with tarfile.open(ARTIFACTS / "web.tar.gz") as archive:
+def prepare_web(plan):
+    plan.new_web.mkdir(parents=True)
+    with tarfile.open(plan.artifacts / "web.tar.gz") as archive:
         for item in archive:
-            path = NEW_WEB / item.name
-            require(path.resolve().is_relative_to(NEW_WEB) and (item.isfile() or item.isdir()), "unexpected archive entry")
+            path = plan.new_web / item.name
+            require(path.resolve().is_relative_to(plan.new_web) and (item.isfile() or item.isdir()), "unexpected archive entry")
             if item.isdir():
                 path.mkdir(parents=True, exist_ok=True)
             else:
@@ -99,66 +135,69 @@ def prepare_web():
                 with archive.extractfile(item) as src, path.open("xb") as dst:
                     shutil.copyfileobj(src, dst)
                 path.chmod(0o644)
-    require('"/assets/' in (NEW_WEB / "index.html").read_text(), "unexpected web base")
-    public = [p for p in (NEW_WEB / "assets").iterdir() if p.is_file()]
+    require('"/assets/' in (plan.new_web / "index.html").read_text(), "unexpected web base")
+    public = [p for p in (plan.new_web / "assets").iterdir() if p.is_file()]
     require(bool(public), "missing built assets")
-    for old in (OLD_WEB / "assets").iterdir():
-        target = NEW_WEB / "assets" / old.name
+    for old in (plan.old_web / "assets").iterdir():
+        target = plan.new_web / "assets" / old.name
         if old.is_file() and not target.exists():
             shutil.copy2(old, target)
-    if (OLD_WEB / "uploads").is_symlink():
-        (NEW_WEB / "uploads").symlink_to((OLD_WEB / "uploads").resolve(), target_is_directory=True)
-    (NEW_WEB / "version.json").write_text(json.dumps(dict(release=RELEASE, api_release=RELEASE, schema=115,
-        purpose="team review", source_commit=SOURCE, feature_activation=False)) + "\n")
+    if (plan.old_web / "uploads").is_symlink():
+        (plan.new_web / "uploads").symlink_to((plan.old_web / "uploads").resolve(), target_is_directory=True)
+    (plan.new_web / "version.json").write_text(json.dumps(dict(release=plan.name, api_release=plan.name, schema=115,
+        purpose="team review", source_commit=plan.source, feature_activation=False)) + "\n")
     return public
 
 
-def public_check(files):
+def public_check(plan, files):
     for url, expected in files:
         with urllib.request.urlopen("https://gps.serial.kr" + url, timeout=10) as response:
             require(hashlib.sha256(response.read()).hexdigest() == sha(expected), "public mismatch " + url)
     with urllib.request.urlopen("https://gps.serial.kr/health", timeout=10) as response:
         status = json.load(response)
-    require(status["release"] == RELEASE and status["db"] and status["ok"], "public API health differs")
+    require(status["release"] == plan.name and status["db"] and status["ok"], "public API health differs")
 
 
-def apply():
-    preflight()
-    new_assets = prepare_web()
-    BACKUP.mkdir(mode=0o700)
-    previous = BACKUP / "api.previous"
+def apply(plan):
+    preflight(plan)
+    new_assets = prepare_web(plan)
+    plan.backup.mkdir(mode=0o700)
+    previous = plan.backup / "api.previous"
     shutil.copy2(API, previous)
-    require(sha(previous) == OLD_API, "backup differs")
-    (BACKUP / "web.previous").write_text(str(OLD_WEB) + "\n")
+    require(sha(previous) == plan.old_digest, "backup differs")
+    (plan.backup / "web.previous").write_text(str(plan.old_web) + "\n")
     started = datetime.datetime.now(datetime.timezone.utc)
     try:
-        set_api(ARTIFACTS / "gps-tracker-api", NEW_API)
-        health = local_health(RELEASE)
-        set_web(NEW_WEB)
-        files = [("/corporate", NEW_WEB / "index.html"), ("/version.json", NEW_WEB / "version.json")]
+        set_api(plan, plan.artifacts / "gps-tracker-api", plan.new_digest)
+        health = local_health(plan.name)
+        set_web(plan, plan.new_web)
+        files = [("/corporate", plan.new_web / "index.html"), ("/version.json", plan.new_web / "version.json")]
         files.extend(("/assets/" + p.name, p) for p in new_assets)
-        public_check(files)
+        public_check(plan, files)
         check_migrations()
     except BaseException:
-        if WEB.resolve() == NEW_WEB:
-            set_web(OLD_WEB)
-        if sha(API) == NEW_API:
-            set_api(previous, OLD_API)
-        local_health(PREVIOUS)
+        if WEB.resolve() == plan.new_web:
+            set_web(plan, plan.old_web)
+        if sha(API) == plan.new_digest:
+            set_api(plan, previous, plan.old_digest)
+        local_health(plan.previous_api)
         raise
     print(json.dumps(dict(started=started.isoformat(), verified=datetime.datetime.now(datetime.timezone.utc).isoformat(),
                           health=health, public_files_verified=len(files), migrations_verified=115,
-                          api_sha256=sha(API), previous_web=str(OLD_WEB), backup=str(BACKUP)), indent=2))
+                          api_sha256=sha(API), previous_web=str(plan.old_web), backup=str(plan.backup)), indent=2))
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("action", choices=["check", "apply"])
-    action = parser.parse_args().action
+    parser.add_argument("--manifest", type=Path, help="Reviewed JSON release coordinates and SHA-256 digests")
+    args = parser.parse_args()
+    plan = Release(**json.loads(args.manifest.read_text())) if args.manifest else REVIEW148
+    action = args.action
     require(socket.gethostname() == "seriallog.cafe24.com" and os.geteuid() == 0, "unexpected host or user")
-    with (ARTIFACTS / "deployment.lock").open("a") as lock:
+    with (plan.artifacts.parent / "deployment.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         if action == "check":
-            print(json.dumps(preflight()))
+            print(json.dumps(preflight(plan)))
         else:
-            apply()
+            apply(plan)

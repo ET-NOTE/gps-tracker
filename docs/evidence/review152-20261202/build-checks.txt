@@ -1,0 +1,9 @@
+ok 118 - calendar overflow lists every matching booking across KST month boundaries and returns from editing
+ok 322 - long and multiline notes have stable row references and all original text in the appendix
+ok 339 - form total sums individually rounded eligible trips when the raw distance rounds differently
+# tests 461
+# pass 461
+# fail 0
+✓ built in 3.22s
+test result: ok. 119 passed; 0 failed; 9 ignored; 0 measured; 0 filtered out; finished in 2.42s
+    Finished `release` profile [optimized] target(s) in 1m 37s

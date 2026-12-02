@@ -1,0 +1,33 @@
+{
+  "prod_version": {
+    "release": "review152-20261202-r1",
+    "api_release": "review152-20261202-r1",
+    "schema": 115,
+    "purpose": "team review",
+    "source_commit": "1bd547f46ae8cf725bb50e6f21bfbe3b3db0b693",
+    "feature_activation": false
+  },
+  "prod_health": {
+    "db": true,
+    "environment": "production",
+    "ok": true,
+    "release": "review152-20261202-r1",
+    "service": "gps-tracker-api"
+  },
+  "dev_version": {
+    "release": "dev-web-20261127-trip-photo",
+    "target": "dev",
+    "source_commit": "147460a",
+    "dirty": false,
+    "api_release": "dev-20261126-reservation-address",
+    "schema": 135,
+    "vite_base": "/"
+  },
+  "dev_health": {
+    "db": true,
+    "environment": "development",
+    "ok": true,
+    "release": "dev-20261126-reservation-address",
+    "service": "gps-tracker-api"
+  }
+}
