@@ -151,6 +151,9 @@ async fn scoped(state: AppState, req: Request, next: Next) -> AppResult<Response
                 _ => false,
             }
         }
+        ["corporate", "reservation-policy"] => read,
+        ["corporate", "vehicle-reservations", _, "review"] => method == Method::POST && manager,
+        ["corporate", "vehicle-reservations", _, "history"] => read,
         ["corporate", "vehicle-reservations"] => read || method == Method::POST,
         ["corporate", "vehicle-reservations", _] => {
             let rid = id.ok_or(AppError::NotFound)?;
@@ -187,7 +190,8 @@ async fn scoped(state: AppState, req: Request, next: Next) -> AppResult<Response
     }
     let json_write = !read
         && (path.contains("vehicle-reservations") || path.ends_with("trips/annotation"))
-        && method != Method::DELETE;
+        && method != Method::DELETE
+        && !path.ends_with("/review");
     let body = if json_write {
         let bytes = to_bytes(body, 1024 * 1024)
             .await

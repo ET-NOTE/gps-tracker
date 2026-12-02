@@ -50,7 +50,7 @@ async function mount(t,{data=reservations,request}={}){
   const exports={default:noop,saveBlob:async()=>({status:'saved'}),api:{},subjectReport:r=>r,subjectScopeNote:'',CompanySubjectMappings:noop,
    corporateAttention:noop,corporateVehicleName:noop,terminalName:noop,missingMaintenance:noop,corporateGroups:[],corporateTabs:[],
    TripEvidence:noop,TripCorrection:noop,TripCorrectionHistory:noop,TripAssignmentModal:noop,TripRulesModal:noop,TripAssignmentHistory:noop,
-   FleetAccountScope:noop,usePurposes:()=>({data:[]}),useFleetAccess:()=>({manage_reports:true,staff_id:1}),staffCanDrive:s=>s.active,
+   FleetAccountScope:noop,useReservationPolicy:()=>({data:{approval_required:false}}),usePurposes:()=>({data:[]}),useFleetAccess:()=>({manage_reports:true,staff_id:1}),staffCanDrive:s=>s.active,
    BusinessWorkspace:noop,BusinessLocation:noop,useBusinessVehicle:noop,BusinessButton:tag('button'),
    BusinessError:({children,onRetry})=>React.createElement('section',{role:'alert'},children,React.createElement('button',{onClick:onRetry},'다시 시도')),
    BusinessEmpty:({title,children})=>React.createElement('section',{},title,children),BusinessSection:body,BusinessMetrics:noop,BusinessTask:noop,BusinessSettings:noop,BusinessVehicles:noop,
@@ -117,6 +117,20 @@ test('a reservation refresh error hides stale rows and counts in both list and c
  assert.equal(r.root.findAllByProps({className:'corporate-calendar-event'}).length,0);
  state.error=null;await rerender();
  assert.ok(r.root.findAllByProps({className:'corporate-calendar-event'}).length>0);
+});
+
+test('approval filters distinguish pending and rejected requests and closed requests have no edit or cancel action',async t=>{
+ const [pending,rejected]=reservations.slice(0,2).map((r,i)=>({...r,approval_required:true,status:i?'rejected':'pending'}));
+ const assigned={...pending,id:3,can_review:true};
+ const {r}=await mount(t,{data:[pending,rejected,assigned]});
+ await act(async()=>button(r,'승인 대기 (2)').props.onClick());
+ assert.deepEqual(rowIds(r),['예약 1 상세','예약 3 상세']);
+ await act(async()=>button(r,'내가 승인할 예약 (1)').props.onClick());
+ assert.deepEqual(rowIds(r),['예약 3 상세']);
+ await act(async()=>button(r,'반려 (1)').props.onClick());
+ assert.deepEqual(rowIds(r),['예약 2 상세']);
+ await act(async()=>r.root.findByProps({'aria-label':'예약 2 상세'}).props.onClick());
+ assert.equal(r.root.findAll(n=>n.type==='button'&&['예약 수정','예약 취소'].includes(text(n.children).trim())).length,0);
 });
 
 test('calendar navigation preserves list filters and day selection presets a new booking',async t=>{

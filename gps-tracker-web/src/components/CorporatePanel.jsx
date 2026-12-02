@@ -20,6 +20,8 @@ import {FleetAccountScope,useFleetAccess,staffCanDrive} from './business/FleetAc
 import { BusinessCompanyInfo as InfoTab, BusinessSubscription as SubTab } from './business/BusinessPreferences';
 import { filterTrips, tripReport, tripDistance, monthlyReport, monthDateBounds, purposeLabel } from '../lib/businessExport';
 import CompanyPurposePicker, {usePurposes} from './business/CompanyPurposePicker';
+import ReservationApproval from './business/ReservationApproval';
+import FleetReservationPolicy, {useReservationPolicy} from './business/FleetReservationPolicy';
 import FleetTripPurposes from './business/FleetTripPurposes';
 import { BusinessWorkspace, BusinessLocation, useBusinessVehicle, BusinessButton, BusinessError, BusinessEmpty, BusinessSection, BusinessMetrics, BusinessTask, BusinessSettings, BusinessVehicles } from './business/BusinessWorkspace';
 import { tripCompleteness } from '../lib/businessWorkspace';
@@ -95,7 +97,7 @@ function CorporatePanel({ devices: personalDevices, onMap: personalMap, onDevice
   const sectionNavigation = {
     staff: [['users','사용자 목록'],['organization','부서·직책'],...(access.manage_team?[['audit','변경 이력']]:[])],
     sites: [['sites','지점 목록'],['visits','방문 기록'],...(access.manage_team?[['groups','그룹 관리']]:[])],
-    settings: [['company','회사 정보'],['subscription','이용권 관리'],['purposes','회사 운행목적']],
+    settings: [['company','회사 정보'],['subscription','이용권 관리'],['purposes','회사 운행목적'],['bookingPolicy','예약 승인 정책']],
   };
   const [request, setRequest] = useState(null);
   const [reportDevice, setReportDevice] = useState(null);
@@ -134,7 +136,8 @@ function CorporatePanel({ devices: personalDevices, onMap: personalMap, onDevice
         : !subscription.data.active ? <SubTab canBuy={access.billing} sub={subscription.data} onChange={updateSub} report />
         : tab === 'report' ? <ReportTab devices={devices} initialDeviceId={reportDevice} initialFilter={reportFilter} /> : <MonthlyReportTab devices={devices} />}</>}
     {tab === 'settings' && sectionTabs.settings === 'purposes' && <FleetTripPurposes/>}
-    {tab === 'settings' && sectionTabs.settings !== 'purposes' && <BusinessSettings activeTab={sectionTabs.settings} onTab={selectSection} hideNavigation company={<InfoTab readOnly={!access.manage_team} />} subscription={subscription.error ? <BusinessError onRetry={subscription.refetch}>이용권 정보를 불러오지 못했습니다.</BusinessError> : <SubTab canBuy={access.billing} sub={subscription.data} onChange={updateSub} />} />}
+    {tab === 'settings' && sectionTabs.settings === 'bookingPolicy' && <FleetReservationPolicy/>}
+    {tab === 'settings' && !['purposes','bookingPolicy'].includes(sectionTabs.settings) && <BusinessSettings activeTab={sectionTabs.settings} onTab={selectSection} hideNavigation company={<InfoTab readOnly={!access.manage_team} />} subscription={subscription.error ? <BusinessError onRetry={subscription.refetch}>이용권 정보를 불러오지 못했습니다.</BusinessError> : <SubTab canBuy={access.billing} sub={subscription.data} onChange={updateSub} />} />}
     {vehiclesReady&&editAsset&&<FleetAssetForm asset={editAsset} staff={staff.data||[]} onClose={()=>setEditAsset(null)} onSaved={()=>{setEditAsset(null);assets.refetch();}}/>}
     </>}
   </BusinessWorkspace>;
@@ -743,7 +746,12 @@ function FilterChip({ active, onClick, label, count, tone = 'default' }) {
 // (2026-07-28 Stage-4F-1) 차량 예약 — cartax 스타일.
 // 리스트 + 상태 chip 필터 + 생성/편집 다이얼로그.
 // ═══════════════════════════════════════════════════════
+function editableReservation(row) {
+  return row.can_edit !== false && !(row.approval_required && ['rejected','completed','cancelled'].includes(row.status));
+}
 const RESV_STATUS = {
+  pending: {label:'승인 대기', color:'#875b14', bg:'#fff2d9'},
+  rejected: {label:'반려', color:'var(--danger)', bg:'var(--surface-2)' },
   planned:     { label: '예정',   color: 'var(--primary)', bg: 'color-mix(in srgb, var(--primary) 12%, transparent)' },
   in_progress: { label: '진행중', color: 'var(--accent)',  bg: 'color-mix(in srgb, var(--accent) 15%, transparent)' },
   completed:   { label: '완료',   color: 'var(--text-3)',  bg: 'var(--surface-2)' },
@@ -798,7 +806,14 @@ function ReservationsTab({ devices, request }) {
     (!companyFilter || (companyFilter === 'none' ? r.company_purpose_id == null : String(r.company_purpose_id) === companyFilter)) &&
     (!usageFilter || (r.report_purpose || 'unspecified') === usageFilter) &&
     [r.vehicle_name,r.device_name,r.license_plate,r.driver_name,r.destination_address].join(' ').toLocaleLowerCase('ko-KR').includes(searchTerm));
-  const list = searched?.filter(r => viewMode === 'calendar' || statusFilter === 'all' || (statusFilter === 'active' ? ['planned', 'in_progress'].includes(r.status) : r.status === statusFilter));
+  const needsReview = r => r.status === 'pending' && r.can_review;
+  const reviewCount = searched?.filter(needsReview).length;
+  const list = searched?.filter(r => {
+    if (viewMode === 'calendar' || statusFilter === 'all') return true;
+    if (statusFilter === 'active') return ['planned','in_progress'].includes(r.status);
+    if (statusFilter === 'review') return needsReview(r);
+    return r.status === statusFilter;
+  });
   const error = qError?.message || null;
   const detail = !qError && allReservations?.find(r => r.id === detailId);
   useEffect(() => {
@@ -811,7 +826,8 @@ function ReservationsTab({ devices, request }) {
     const ok = await confirmDialog({title:'예약 취소',body:'예약을 취소할까요? 기존 내역은 유지됩니다.',danger:true});
     if (!ok) return;
     try {
-      await deleteResvMut.mutateAsync(id);
+      const row = allReservations?.find(item=>item.id===id);
+      await deleteResvMut.mutateAsync(row?.approval_required ? {id,updated_at:row.updated_at} : id);
       setDetailId(null);
     } catch (err) {
       await alertDialog({title:'예약 취소 실패',body:err.message,tone:'danger'});
@@ -849,7 +865,8 @@ function ReservationsTab({ devices, request }) {
         </div>
         <div className="corporate-reservation-tool-row">
           {viewMode==='list' ? <div className="corporate-reservation-status" role="group" aria-label="예약 상태 필터">
-            {[['all','전체',searched?.length],['active','예정·진행',activeCount],['completed','완료',completedCount],['cancelled','취소',cancelledCount]].map(([value,label,count])=><button type="button" className="corporate-status-option" key={value} aria-pressed={statusFilter===value} onClick={()=>setStatusFilter(value)}>{label} <span>({known?count:'—'})</span></button>)}
+            {(reviewCount>0 || statusFilter==='review') && <button type="button" className="corporate-status-option" aria-pressed={statusFilter==='review'} onClick={()=>setStatusFilter('review')}>내가 승인할 예약 <span>({known?reviewCount:'—'})</span></button>}
+            {[['all','전체',searched?.length],['active','예정·진행',activeCount],['pending','승인 대기',searched?.filter(r=>r.status==='pending').length],['rejected','반려',searched?.filter(r=>r.status==='rejected').length],['completed','완료',completedCount],['cancelled','취소',cancelledCount]].map(([value,label,count])=><button type="button" className="corporate-status-option" key={value} aria-pressed={statusFilter===value} onClick={()=>setStatusFilter(value)}>{label} <span>({known?count:'—'})</span></button>)}
           </div> : <span className="corporate-reservation-hint">날짜를 선택해 예약하고, 예약을 선택해 상세 내용을 확인하세요.</span>}
           <span className="corporate-reservation-hint">{viewMode==='list'?'최근 7일 ~ 향후 60일':'선택한 달과 전후 7일'} · 등록 차량 {devices.length}대</span>
         </div>
@@ -869,7 +886,7 @@ function ReservationsTab({ devices, request }) {
       {!error && viewMode==='calendar' && <ReservationCalendar ym={calYm} list={list||[]} onDayClick={dateStr=>setEditing({new:dateStr})} onEventClick={r=>setDetailId(r.id)}/>}
       {detail && <ReservationDetails booking={detail} vehicle={devices.find(d=>d.id===detail.vehicle_id)}
         onClose={()=>setDetailId(null)} onEdit={()=>setEditing(detail)} onCancel={()=>cancelReservation(detail.id)} cancelling={deleteResvMut.isPending}/>}
-      {editing && (detailId==null || detail) && <ReservationDialog init={editing==='new'||editing?.new?null:editing} devices={devices} staff={staff} presetDate={editing?.new||null} onClose={()=>setEditing(null)} onSaved={()=>setEditing(null)}/>}
+      {editing && (detailId==null || detail) && <ReservationDialog init={editing==='new'||editing?.new?null:editing} devices={devices} staff={staff} presetDate={editing?.new||null} onClose={()=>setEditing(null)} onSaved={row=>{setEditing(null);if(row?.status==='pending' && !detailId)setStatusFilter('pending');}}/>}
     </div>
   );
 }
@@ -895,9 +912,10 @@ function ReservationDetails({booking,vehicle,onClose,onEdit,onCancel,cancelling}
     </div>
     <dl className="business-detail-facts corporate-booking-facts">{facts.map(([label,value])=>
       <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+    {booking.approval_required && <ReservationApproval key={booking.id} row={booking}/>}
     <div className="business-detail-actions">
-      {booking.status!=='cancelled' && <BusinessButton disabled={cancelling} onClick={onCancel}>예약 취소</BusinessButton>}
-      <BusinessButton primary disabled={cancelling} onClick={onEdit}>예약 수정</BusinessButton>
+      {editableReservation(booking) && booking.status!=='cancelled' && <BusinessButton disabled={cancelling} onClick={onCancel}>예약 취소</BusinessButton>}
+      {editableReservation(booking) && <BusinessButton primary disabled={cancelling} onClick={onEdit}>예약 수정</BusinessButton>}
     </div>
   </BusinessDrawer>;
 }
@@ -912,7 +930,7 @@ function ReservationRow({r,onDetail,onDelete}) {
     <td><strong>{r.vehicle_name||r.device_name||'차량'}</strong>{r.license_plate&&<small>{r.license_plate}</small>}</td>
     <td>{r.driver_name||'미지정'}</td><td>{kstDateTime(r.starts_at)}</td><td>{kstDateTime(r.ends_at)}</td>
     <td><span>{r.purpose||'—'}</span>{r.company_purpose_name&&<small>{r.company_purpose_name}</small>}{r.destination_address&&<small>{r.destination_address}</small>}{r.note&&<small>{r.note}</small>}</td>
-    <td><div className="corporate-reservation-row-actions"><BusinessButton onClick={onDetail} aria-label={`예약 ${r.id} 상세`} aria-haspopup="dialog">상세</BusinessButton>{r.status!=='cancelled'&&<BusinessButton onClick={onDelete} aria-label={`예약 ${r.id} 취소`}>취소</BusinessButton>}</div></td>
+    <td><div className="corporate-reservation-row-actions"><BusinessButton onClick={onDetail} aria-label={`예약 ${r.id} 상세`} aria-haspopup="dialog">상세</BusinessButton>{editableReservation(r)&&r.status!=='cancelled'&&<BusinessButton onClick={onDelete} aria-label={`예약 ${r.id} 취소`}>취소</BusinessButton>}</div></td>
   </tr>;
 }
 
@@ -1058,6 +1076,8 @@ function isoToLocal(iso) {
 }
 
 function ReservationDialog({ init, presetDate, devices, staff, onClose, onSaved }) {
+  const policy = useReservationPolicy();
+  const awaitingPolicy = !init && !policy.data;
   const access=useFleetAccess();
   // init null = 신규. presetDate 'YYYY-MM-DD' 있으면 그 날 09:00~10:00 기본.
   // 아니면 다음 정시부터 +1h.
@@ -1109,14 +1129,14 @@ function ReservationDialog({ init, presetDate, devices, staff, onClose, onSaved 
       purpose:         purpose.trim() || null,
       ...(destination !== (init?.destination_address ?? '') ? { destination_address: destination || null } : {}),
       ...(companyPurpose !== initialCompanyPurpose ? {company_purpose_id: companyPurpose ? Number(companyPurpose) : null} : {}),
+      ...(init?.updated_at ? {updated_at:init.updated_at} : {}),
       report_purpose: reportPurpose || null,
       note:            note.trim() || null,
       status,
     };
     try {
-      if (init?.id) await updateMut.mutateAsync({ id: init.id, body });
-      else          await createMut.mutateAsync(body);
-      if (mounted.current) onSaved();
+      const saved = init?.id ? await updateMut.mutateAsync({id:init.id,body}) : await createMut.mutateAsync(body);
+      if (mounted.current) onSaved(saved);
     } catch (e) {
       if (mounted.current) await alertDialog({ title: '저장 실패', body: e.message, tone: 'danger' });
     } finally { saving.current = false; if (mounted.current) setSubmitting(false); }
@@ -1125,11 +1145,13 @@ function ReservationDialog({ init, presetDate, devices, staff, onClose, onSaved 
   return (
     <Modal open onClose={busy ? undefined : close} size={720} title={init?.id ? '예약 편집' : '새 예약'} footer={<div className="corporate-editor-footer">
       <Button onClick={close} disabled={busy} variant="ghost" size="lg">취소</Button>
-      <Button onClick={save} busy={busy} disabled={busy} variant="primary" size="lg">
-        {busy ? '저장 중...' : '저장'}
+      <Button onClick={save} busy={busy} disabled={busy || awaitingPolicy} variant="primary" size="lg">
+        {busy ? '저장 중...' : !init && policy.data?.approval_required ? '승인 요청' : '저장'}
       </Button>
     </div>}>
         <fieldset className="corporate-editor-fields" disabled={busy} aria-busy={busy}>
+        {!init && (policy.error ? <BusinessError onRetry={policy.refetch}>예약 승인 정책을 불러오지 못했습니다.</BusinessError> : policy.isPending ? <p role="status">예약 정책 확인 중…</p> : policy.data?.approval_required && <p className="business-note">승인 대기 중에도 차량 시간이 확보됩니다. 반려하거나 취소하면 다시 예약할 수 있습니다.</p>)}
+        {init?.approval_required && init.status==='planned' && <p className="business-note">승인된 예약 내용을 수정하면 다시 승인을 받습니다.</p>}
         <FormField label="차량">
           <select value={deviceId} onChange={e => {setDeviceId(e.target.value);setDriverId(access.manage_reports?'':access.staff_id);}}>
             {(devices || []).map(d => (
@@ -1178,7 +1200,9 @@ function ReservationDialog({ init, presetDate, devices, staff, onClose, onSaved 
           <div className="corporate-editor-field">
             <div className="corporate-editor-label">상태</div>
             <div className="corporate-editor-options">
-              {Object.entries(RESV_STATUS).map(([id, meta]) => (
+              {Object.entries(RESV_STATUS).filter(([id])=>init.approval_required
+                ? ({pending:['pending','cancelled'],planned:['planned','in_progress','completed','cancelled'],in_progress:['in_progress','completed','cancelled']}[init.status] || []).includes(id)
+                : !['pending','rejected'].includes(id)).map(([id, meta]) => (
                 <button className="corporate-editor-option" type="button" key={id} onClick={() => setStatus(id)} aria-pressed={status === id} style={{
                   background: status === id ? meta.color : 'var(--surface-2)',
                   color:      status === id ? 'white'    : 'var(--text)',

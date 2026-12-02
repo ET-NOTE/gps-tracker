@@ -1807,7 +1807,7 @@ async fn create_reservation(
     .bind(req.note)
     .bind(status)
     .fetch_one(&mut *tx)
-    .await?;
+    .await.map_err(super::fleet_reservations::booking_error)?;
     tx.commit().await?;
     Ok(Json(row))
 }

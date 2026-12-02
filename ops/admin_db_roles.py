@@ -21,8 +21,9 @@ def run(dsn,apply=False,secret_out=None):
    digest=hashlib.sha256(''.join(f'{v}:{h}\n' for v,h,_ in entries).encode()).hexdigest()
    if not all(ok for _,_,ok in entries) or digest not in (
        '3420e02d25048da41959556d5582657b83451db91d96c0979b2430d409d968ce',
-       'ab5cd905dad9567a3b067fb606007fd7330148c714b60dac49fad52c474f47bc'):
-    raise RuntimeError('reviewed reservation schema (135, with or without 118) required')
+       'ab5cd905dad9567a3b067fb606007fd7330148c714b60dac49fad52c474f47bc',
+       '9a4c4b609be5360147e5093f62ec8cecc3ab5b21af9be42901d4d2aa9f78d365'):
+    raise RuntimeError('reviewed reservation schema with approved migration checksums required')
   elif version not in range(102,116):raise RuntimeError('reviewed schema 102..115 or reservation schema 1..115 plus 135 required')
   c.execute("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind IN ('r','p','S','v','m')")
   count=c.fetchone()[0]

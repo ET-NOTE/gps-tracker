@@ -1310,5 +1310,21 @@
   "ws.rs GET /realtime": {
     "class": "outside_api",
     "reason": "WebSocket data sends instrumented per message."
+  },
+  "fleet_reservations.rs GET /corporate/reservation-policy": {
+    "class": "non_location",
+    "reason": "Company booking approval policy."
+  },
+  "fleet_reservations.rs PUT /corporate/reservation-policy": {
+    "class": "non_location",
+    "reason": "Company booking policy update acknowledgement."
+  },
+  "fleet_reservations.rs POST /corporate/vehicle-reservations/:id/review": {
+    "class": "non_location",
+    "reason": "Booking review acknowledgement and planned booking details."
+  },
+  "fleet_reservations.rs GET /corporate/vehicle-reservations/:id/history": {
+    "class": "non_location",
+    "reason": "Scoped booking workflow decisions, actor, timestamp and reason."
   }
 }

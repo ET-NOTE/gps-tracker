@@ -43,7 +43,7 @@ async function components({trips=[],staff=[],access={manage_reports:true,staff_i
     const exports={default:noop,saveBlob:save|| (async(blob,filename)=>{downloads.push(filename);return {status:'saved'};}),subjectReport:r=>r,subjectScopeNote:'',CompanySubjectMappings:noop,
       corporateAttention:noop,corporateVehicleName:noop,terminalName:noop,missingMaintenance:noop,corporateGroups:[],corporateTabs:[],
       TripEvidence:noop,TripCorrection:noop,TripCorrectionHistory:noop,TripAssignmentModal:noop,TripRulesModal:noop,TripAssignmentHistory:noop,
-      FleetAccountScope:noop,usePurposes:()=>({data:[]}),useFleetAccess:()=>access,staffCanDrive:s=>s.active,
+      FleetAccountScope:noop,useReservationPolicy:()=>({data:{approval_required:false}}),usePurposes:()=>({data:[]}),useFleetAccess:()=>access,staffCanDrive:s=>s.active,
       BusinessWorkspace:noop,BusinessLocation:noop,useBusinessVehicle:noop,BusinessButton:button,BusinessError:errorBox,BusinessEmpty:noop,BusinessSection:noop,BusinessMetrics:noop,BusinessTask:noop,BusinessSettings:noop,BusinessVehicles:noop,
       BusinessCompanyInfo:noop,BusinessSubscription:noop,ageString:noop,classifyDevice:noop,deviceBattery:noop,useBusinessClock:noop,useBusinessSubscription:noop,
       alertDialog:args=>alerts.push(args),confirmDialog:noop,StatCard:noop,StatCardGrid:noop,

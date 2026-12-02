@@ -79,6 +79,73 @@ def check_company_purposes(owner, other, path, booking):
  sql('DELETE FROM fleet_staff_accounts WHERE owner_id=%s AND staff_id=%s',(owner,member))
  sql('DELETE FROM staff WHERE id=%s',(member,))
 
+def check_booking_approval(owner, other, vehicle, fixture):
+ policy='/corporate/reservation-policy'
+ bookings='/corporate/vehicle-reservations'
+ off=dict(previous=True,approval_required=False)
+ on=dict(previous=False,approval_required=True)
+ staff_id=sql("INSERT INTO staff(user_id,name,active,access_role,all_vehicles) VALUES(%s,'Approval member',true,'member',true) RETURNING id",(owner,))
+ sql("INSERT INTO fleet_staff_accounts(owner_id,staff_id,account_id) VALUES(%s,%s,%s)",(owner,staff_id,other))
+ def staff(method,path,body=None,status=200):
+  return call(other,method,path,body,status,fleet_owner=owner)
+ fields=dict(fixture,vehicle_id=vehicle,driver_staff_id=staff_id,starts_at='2030-01-10T01:00:00Z',ends_at='2030-01-10T02:00:00Z',destination_address='검증 주소',report_purpose='business')
+ def action(decision,r,note=''):
+  return dict(decision=decision,updated_at=r['updated_at'],note=note)
+ check('policy defaults to immediate confirmation',not staff('GET',policy)['approval_required'])
+ staff('PUT',policy,on,403)
+ assert call(owner,'PUT',policy,on)['approval_required']
+ check('only owner changes company policy; other company stays independent',not call(other,'GET',policy)['approval_required'])
+ held=staff('POST',bookings,fields)
+ item=f"{bookings}/{held['id']}"
+ check('member request records actual applicant and reserves vehicle',held['status']=='pending' and held['submitted_by']==other and held['approval_required'])
+ call(owner,'POST',bookings,fields,409)
+ staff('POST',item+'/review',action('approve',held),403)
+ call(other,'GET',item+'/history',expected=404)
+ call(owner,'PUT',item,dict(fields,status='planned',updated_at=held['updated_at']),409)
+ check('pending blocks overlaps and ordinary edits cannot promote request')
+ sql("UPDATE staff SET access_role='admin' WHERE id=%s",(staff_id,))
+ staff('POST',item+'/review',action('approve',held),403)
+ staff('PUT',policy,off,403)
+ check('delegated admin cannot review own application or change owner policy')
+ assert not call(owner,'PUT',policy,off)['approval_required']
+ call(owner,'POST',item+'/review',action('reject',held,'   '),400)
+ approved=call(owner,'POST',item+'/review',action('approve',held,'확인'))
+ check('existing request still needs approval after policy switched off',approved['status']=='planned' and approved['destination_address']==fields['destination_address'])
+ call(owner,'POST',item+'/review',action('approve',held),409)
+ changed=call(owner,'PUT',item,dict(fields,note='방문 시간 확인',status='planned',updated_at=approved['updated_at']))
+ check('changing approved booking requests a new decision',changed['status']=='pending' and changed['submitted_by']==owner and changed['report_purpose']=='business')
+ call(owner,'POST',item+'/review',action('reject',approved,'오래된 화면'),409)
+ call(owner,'DELETE',item,expected=409)
+ # The assigned driver is still unable to review even when someone else submitted the revision.
+ staff('POST',item+'/review',action('approve',changed),403)
+ rejected=call(owner,'POST',item+'/review',action('reject',changed,'일정 조정'))
+ hist=staff('GET',item+'/history')
+ check('review history retains decisions, actor and rejection reason',rejected['status']=='rejected' and [h['status'] for h in hist]==['rejected','pending','planned','pending'] and hist[0]['note']=='일정 조정' and hist[0]['actor_id']==owner)
+ reopened=call(owner,'POST',bookings,fields)
+ check('rejected booking frees slot; policy-off booking confirms immediately',reopened['status']=='planned' and not reopened['approval_required'])
+ call(owner,'DELETE',bookings+'/'+str(reopened['id']))
+ call(owner,'PUT',policy,on)
+ unassigned=call(owner,'POST',bookings,dict(fields,driver_staff_id=None))
+ second=f"{bookings}/{unassigned['id']}"
+ accepted=staff('POST',second+'/review',action('approve',unassigned))
+ check('authorized delegated admin approves another applicant',accepted['status']=='planned' and call(owner,'GET',second+'/history')[0]['actor_id']==other)
+ call(owner,'DELETE',second+'?'+urllib.parse.urlencode({'updated_at':unassigned['updated_at']}),expected=409)
+ call(owner,'DELETE',second+'?'+urllib.parse.urlencode({'updated_at':accepted['updated_at']}))
+ replacement=call(owner,'POST',bookings,fields)
+ check('versioned cancellation releases the time slot and records cancellation',replacement['status']=='pending' and call(owner,'GET',second+'/history')[0]['status']=='cancelled')
+ dept=sql("INSERT INTO fleet_org_items(owner_id,kind,name) VALUES(%s,'department','Approval fixture') RETURNING id",(owner,))
+ sql("UPDATE staff SET access_role='department_manager',department_id=%s WHERE id=%s",(dept,staff_id))
+ department_booking=call(owner,'POST',bookings,dict(fields,driver_staff_id=None,starts_at='2030-01-11T01:00:00Z',ends_at='2030-01-11T02:00:00Z'))
+ decide_url=f"{bookings}/{department_booking['id']}/review"
+ staff('POST',decide_url,action('approve',department_booking),403)
+ sql('UPDATE fleet_vehicles SET department_id=%s,enabled=false WHERE id=%s',(dept,vehicle))
+ staff('POST',decide_url,action('approve',department_booking),409)
+ sql('UPDATE fleet_vehicles SET enabled=true WHERE id=%s',(vehicle,))
+ check('department manager can approve only an enabled vehicle within the assigned department',staff('POST',decide_url,action('approve',department_booking))['status']=='planned')
+ sql('UPDATE fleet_vehicles SET department_id=NULL WHERE id=%s',(vehicle,))
+ call(owner,'PUT',policy,off)
+ sql('DELETE FROM fleet_staff_accounts WHERE owner_id=%s AND staff_id=%s',(owner,staff_id))
+
 try:
  for label in ('a','b'):
   users.append(sql("INSERT INTO users(email,password_hash,display_name,phone) VALUES(%s,'test-only','Fleet regression','01000000000') RETURNING id",(f'fleet-{run}-{label}@example.invalid',)))
@@ -144,6 +211,7 @@ try:
  other_bookings=call(b,'GET','/corporate/vehicle-reservations?from=2027-01-01T00:00:00Z&to=2027-02-01T00:00:00Z')
  check('other company cannot list booking address',all(row['id']!=r['id'] for row in other_bookings))
  check_company_purposes(a,b,path,booking)
+ check_booking_approval(a,b,vb['id'],booking)
  extra=call(a,'POST','/corporate/vehicle-reservations',dict(booking,vehicle_id=va['id'],destination_address=' 테스트 도로 10 '))
  check('new booking stores trimmed address',extra['destination_address']=='테스트 도로 10')
  call(a,'DELETE',f"/corporate/vehicle-reservations/{extra['id']}")

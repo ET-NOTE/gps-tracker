@@ -211,8 +211,8 @@ export function FleetAssetDetail({asset,devices,onClose,onChanged,onEdit,onMap,m
 
 const reservationsKey=['business','corporate','vehicle-reservations'];
 export function useFleetReservations(params,options={}){return useQuery({queryKey:[...reservationsKey,params],queryFn:()=>api.listFleetReservations(params),...options});}
-function useBookingMutation(fn){const qc=useQueryClient();return useMutation({mutationFn:fn,onSuccess:()=>qc.invalidateQueries({queryKey:reservationsKey})});}
+function useBookingMutation(fn){const qc=useQueryClient();return useMutation({mutationFn:fn,onSuccess:()=>qc.invalidateQueries({queryKey:reservationsKey}),onError:error=>{if(error.status===409)qc.invalidateQueries({queryKey:reservationsKey});}});}
 export const useCreateFleetReservation=()=>useBookingMutation(body=>api.createFleetReservation(body));
 export const useUpdateFleetReservation=()=>useBookingMutation(({id,body})=>api.updateFleetReservation(id,body));
-export const useCancelFleetReservation=()=>useBookingMutation(id=>api.cancelFleetReservation(id));
+export const useCancelFleetReservation=()=>useBookingMutation(booking=>typeof booking==='object'?api.cancelFleetReservation(booking.id,booking.updated_at):api.cancelFleetReservation(booking));
 export function useAssetStats(devices){const now=useBusinessClock();const q=useQuery({queryKey:[...fleetAssetsKey,'stats'],queryFn:()=>api.fleetVehicleStats(),staleTime:60000,refetchInterval:60000});return {...fleetDistance(devices,q.data?.per_device,now),loading:q.isLoading,error:q.error,refetch:q.refetch};}

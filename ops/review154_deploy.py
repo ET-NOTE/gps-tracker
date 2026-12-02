@@ -13,7 +13,7 @@ import socket
 import subprocess
 
 import review148_deploy as release
-from review154_schema import MIGRATION, WITH_ADDRESS, PURPOSE_MIGRATION, WITH_PURPOSES
+from review154_schema import MIGRATION, WITH_ADDRESS, PURPOSE_MIGRATION, WITH_PURPOSES, APPROVAL_MIGRATION, WITH_APPROVAL
 
 SQL = "0135_fleet_reservation_destination_address.sql"
 COMPAT = "8e652f5b638848bfde4465a381193f3bdd1d41be38c67063854899532139f4eb"
@@ -32,6 +32,9 @@ class Transition:
 
 
 TRANSITIONS = {
+    "review157-20261202-r1": Transition("review156-20261202-r1", "review156-20261202-r1", "1..115,118,135",
+                                       "0116_fleet_reservation_approval.sql", APPROVAL_MIGRATION, WITH_APPROVAL, 118,
+                                       "67232ee882e3c2aa48fa74c5481be944521174a858f1bb684cf13538989d8edc"),
     "review154-20261202-r1": Transition("review153-20261202-r1", "review152-20261202-r1", "1..115",
                                        SQL, MIGRATION, WITH_ADDRESS, 116, COMPAT),
     "review156-20261202-r1": Transition("review155-20261202-r1", "review154-20261202-r1", "1..115,135",
