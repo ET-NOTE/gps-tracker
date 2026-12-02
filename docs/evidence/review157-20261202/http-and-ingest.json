@@ -1,0 +1,30 @@
+{
+  "from_kst": "2026-12-02T14:22:50+09:00",
+  "ready_kst": "2026-12-02T14:22:54.380119+09:00",
+  "until_kst": "2026-12-02T14:23:24.495451+09:00",
+  "http": {
+    "switch": {
+      "200": 38
+    },
+    "after": {
+      "200": 57,
+      "499": 3,
+      "101": 2,
+      "405": 1
+    }
+  },
+  "ingest_http": {
+    "switch": {},
+    "after": {
+      "POST 200": 1,
+      "GET 405": 1
+    }
+  },
+  "errors": [],
+  "api_error_journal_entries": 0,
+  "test_device": {
+    "id": 3163,
+    "last_seen": "2026-12-02T14:23:09.574380+09:00",
+    "seen_after_switch": true
+  }
+}

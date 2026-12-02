@@ -1,0 +1,40 @@
+--- a/gps-tracker-api/src/routes/fleet_reservations.rs
++++ b/gps-tracker-api/src/routes/fleet_reservations.rs
+@@ -76,8 +76,13 @@
+     let statuses = q
+         .status
+         .map(|s| s.split(',').map(str::to_owned).collect::<Vec<_>>());
+-    let rows=sqlx::query_scalar(&format!("{ROW} WHERE r.user_id=$1 AND r.starts_at<$3 AND r.ends_at>$2 AND ($4::bigint IS NULL OR r.fleet_vehicle_id=$4) AND ($5::text[] IS NULL OR r.status=ANY($5)) ORDER BY r.starts_at DESC,r.id DESC"))
++    let rows: Vec<Value>=sqlx::query_scalar(&format!("{ROW} WHERE r.user_id=$1 AND r.starts_at<$3 AND r.ends_at>$2 AND ($4::bigint IS NULL OR r.fleet_vehicle_id=$4) AND ($5::text[] IS NULL OR r.status=ANY($5)) ORDER BY r.starts_at DESC,r.id DESC"))
+         .bind(user.user_id).bind(from).bind(to).bind(q.vehicle_id).bind(statuses).fetch_all(&state.db).await?;
++    if rows.iter().any(|r| r["approval_required"] == true) {
++        return Err(AppError::Conflict(
++            "예약 승인 기능 복구 후 다시 조회해 주세요.".into(),
++        ));
++    }
+     Ok(Json(rows))
+ }
+ async fn create(
+@@ -150,6 +155,10 @@
+     } else {
+         None
+     };
++    if before.as_ref().is_some_and(|row| row["approval_required"] == true) ||
++        (id.is_none() && sqlx::query_scalar::<_,bool>("SELECT EXISTS(SELECT 1 FROM fleet_reservation_policy WHERE owner_id=$1 AND approval_required)").bind(owner).fetch_one(&mut *tx).await?) {
++        return Err(AppError::Conflict("예약 승인 기능 복구 후 다시 시도해 주세요.".into()));
++    }
+     if let Some(ref scope) = scope {
+         scope.vehicle(input.vehicle_id)?;
+         if !scope.manager() && input.driver_staff_id != scope.staff {
+@@ -244,6 +253,11 @@
+         .execute(&mut *tx)
+         .await?;
+     let before:Value=sqlx::query_scalar("SELECT to_jsonb(r) FROM vehicle_reservations r WHERE id=$1 AND user_id=$2 AND fleet_vehicle_id IS NOT NULL FOR UPDATE").bind(id).bind(user.user_id).fetch_optional(&mut *tx).await?.ok_or(AppError::NotFound)?;
++    if before["approval_required"] == true {
++        return Err(AppError::Conflict(
++            "예약 승인 기능 복구 후 다시 시도해 주세요.".into(),
++        ));
++    }
+     if let Some(Extension(scope)) = scope {
+         scope.vehicle(
+             before["fleet_vehicle_id"]

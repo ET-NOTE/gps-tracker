@@ -1,0 +1,10 @@
+2026-12-02T14:23:25+09:00
+CPUs: 6
+Load averages (1m 5m 15m): 0.47 0.32 0.30
+               total        used        free      shared  buff/cache   available
+Mem:            2967        1130         522         677        1314         987
+Swap:           3811         525        3286
+Filesystem                  1048576-blocks  Used Available Capacity Mounted on
+/dev/mapper/ubuntu--vg-root          45647 37844      5562      88% /
+Filesystem                   Inodes  IUsed   IFree IUse% Mounted on
+/dev/mapper/ubuntu--vg-root 2976064 556781 2419283   19% /

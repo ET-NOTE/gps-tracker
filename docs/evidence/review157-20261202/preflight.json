@@ -1,0 +1,7 @@
+{
+  "db": true,
+  "environment": "production",
+  "ok": true,
+  "release": "review156-20261202-r1",
+  "service": "gps-tracker-api"
+}

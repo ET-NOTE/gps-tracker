@@ -1,0 +1,16 @@
+{
+  "live_policy": false,
+  "live_reservations": 3,
+  "live_settings_and_filters": true,
+  "production_business_writes": 0,
+  "fixture_actions": [
+    "policy",
+    "request",
+    "approve",
+    "amend",
+    "reject"
+  ],
+  "history_entries": 4,
+  "rejection_reason_required": true,
+  "closed_request_read_only": true
+}

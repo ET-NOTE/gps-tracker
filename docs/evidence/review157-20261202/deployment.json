@@ -1,0 +1,30 @@
+{
+  "started": "2026-12-02T05:22:50.961183+00:00",
+  "verified": "2026-12-02T05:22:54.380119+00:00",
+  "health": {
+    "db": true,
+    "environment": "production",
+    "ok": true,
+    "release": "review157-20261202-r1",
+    "service": "gps-tracker-api"
+  },
+  "public_files_verified": 37,
+  "migration": {
+    "before": {
+      "count": 117,
+      "latest": 135,
+      "digest": "ab5cd905dad9567a3b067fb606007fd7330148c714b60dac49fad52c474f47bc"
+    },
+    "after": {
+      "count": 118,
+      "latest": 135,
+      "digest": "9a4c4b609be5360147e5093f62ec8cecc3ab5b21af9be42901d4d2aa9f78d365"
+    },
+    "existing_reservations": 5,
+    "original_columns_verified": true,
+    "policies_enabled": 0,
+    "existing_approval_requests": 0,
+    "owner": "gps_tracker_app"
+  },
+  "api_sha256": "ffa5f571e5878fd3b8d6f7173980bfbbd758b8b0ef7edda660725c329592df34"
+}
