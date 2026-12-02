@@ -1,0 +1,45 @@
+{
+  "port": "COM62",
+  "vid_pid": "303A:1001",
+  "board": "ESP32-C3",
+  "mac_matches_november_tls_pilot": true,
+  "passive_observation_seconds": 48,
+  "observation_after_reset_seconds": 185,
+  "events": [
+    {
+      "s": 0,
+      "kind": "reset",
+      "value": "requested"
+    },
+    {
+      "s": 0,
+      "kind": "build",
+      "value": "https-pilot-1c8e6928e2"
+    },
+    {
+      "s": 10,
+      "kind": "gnss_satellites",
+      "value": "sat=0"
+    },
+    {
+      "s": 15,
+      "kind": "sim_last4",
+      "value": "0211"
+    },
+    {
+      "s": 24,
+      "kind": "tls_verify",
+      "value": "verified=1 error=0 flags=00000000"
+    },
+    {
+      "s": 26,
+      "kind": "auth",
+      "value": "Signed request and response verified"
+    },
+    {
+      "s": 26,
+      "kind": "http_status",
+      "value": "200"
+    }
+  ]
+}
