@@ -78,17 +78,17 @@ test('reservation search, status counts and table rows share the same query scop
  assert.deepEqual(rowIds(r),['예약 1 상세·수정','예약 2 상세·수정']);
  assert.ok(button(r,'전체 (5)'));assert.ok(button(r,'예정·진행 (2)'));assert.ok(button(r,'완료 (2)'));assert.ok(button(r,'취소 (1)'));
  const scope=calls.query.at(-1);
- await act(async()=>r.root.findByProps({'aria-label':'예약 차량·사용자 검색'}).props.onChange({target:{value:' 김영업 '}}));
+ await act(async()=>r.root.findByProps({'aria-label':'예약 차량·사용자·주소 검색'}).props.onChange({target:{value:' 김영업 '}}));
  assert.ok(button(r,'전체 (3)'));assert.ok(button(r,'예정·진행 (1)'));assert.ok(button(r,'완료 (1)'));assert.ok(button(r,'취소 (1)'));
  assert.deepEqual(rowIds(r),['예약 1 상세·수정']);
  await act(async()=>button(r,'완료 (1)').props.onClick());
  assert.deepEqual(rowIds(r),['예약 3 상세·수정']);
  await act(async()=>button(r,'전체 (3)').props.onClick());
  assert.equal(rowIds(r).length,3);
- await act(async()=>r.root.findByProps({'aria-label':'예약 차량·사용자 검색'}).props.onChange({target:{value:'987나'}}));
+ await act(async()=>r.root.findByProps({'aria-label':'예약 차량·사용자·주소 검색'}).props.onChange({target:{value:'987나'}}));
  assert.deepEqual(rowIds(r),['예약 2 상세·수정']);
  assert.deepEqual(calls.query.at(-1),scope,'search and status do not change the date query');
- await act(async()=>r.root.findByProps({'aria-label':'예약 차량·사용자 검색'}).props.onChange({target:{value:'없는 차량'}}));
+ await act(async()=>r.root.findByProps({'aria-label':'예약 차량·사용자·주소 검색'}).props.onChange({target:{value:'없는 차량'}}));
  assert.equal(rowIds(r).length,0);assert.match(text(r.toJSON()),/검색 결과가 없습니다/);assert.ok(button(r,'전체 (0)'));
 });
 
@@ -179,4 +179,21 @@ test('reservation row details save the selected booking and cancellation remains
  assert.equal(calls.alerts.at(-1).title,'예약 취소 실패');assert.equal(calls.alerts.at(-1).body,'이미 변경된 예약');
  await act(async()=>button(r,'취소 (1)').props.onClick());
  assert.deepEqual(rowIds(r),['예약 4 상세·수정']);assert.equal(r.root.findAllByProps({'aria-label':'예약 4 취소'}).length,0);
+});
+
+test('destination can be searched, edited and cleared while untouched addresses are omitted',async t=>{
+ const data=[{...reservations[0],destination_address:'서울 시험로 12'},reservations[1]];
+ const {r,calls}=await mount(t,{data});
+ const search=r.root.findByProps({'aria-label':'예약 차량·사용자·주소 검색'});
+ await act(async()=>search.props.onChange({target:{value:'시험로'}}));
+ assert.deepEqual(rowIds(r),['예약 1 상세·수정']);
+ const open=()=>act(async()=>r.root.findByProps({'aria-label':'예약 1 상세·수정'}).props.onClick());
+ const field=()=>r.root.findByProps({placeholder:'도로명 또는 지번 주소'});
+ const save=()=>act(async()=>button(r,'저장').props.onClick());
+ await open();assert.equal(field().props.value,'서울 시험로 12');await save();
+ assert.ok(!('destination_address' in calls.update.at(-1).body));
+ await open();await act(async()=>field().props.onChange({target:{value:' 새 주소 '}}));await save();
+ assert.equal(calls.update.at(-1).body.destination_address,'새 주소');
+ await open();await act(async()=>field().props.onChange({target:{value:'   '}}));await save();
+ assert.equal(calls.update.at(-1).body.destination_address,null);
 });

@@ -90,6 +90,23 @@ try:
  check('concurrent reservation exclusion',sorted(statuses)==[200,409])
  rows=call(a,'GET','/corporate/vehicle-reservations?from=2027-01-01T00:00:00Z&to=2027-02-01T00:00:00Z')
  r=rows[0];check('booking uses vehicle identity',r['vehicle_id']==vb['id'] and r['device_id'] is None)
+ path=f"/corporate/vehicle-reservations/{r['id']}"
+ check('existing booking without address reads null',r['destination_address'] is None)
+ address='가'*199+'😀'
+ assert call(a,'PUT',path,dict(booking,destination_address=' '+address+' '))['destination_address']==address
+ assert call(a,'PUT',path,dict(booking,note='legacy edit'))['destination_address']==address
+ call(a,'PUT',path,dict(booking,destination_address=address+'나'),400)
+ saved_rows=call(a,'GET','/corporate/vehicle-reservations?from=2027-01-01T00:00:00Z&to=2027-02-01T00:00:00Z')
+ check('200 Unicode characters survive legacy and rejected edits',next(row for row in saved_rows if row['id']==r['id'])['destination_address']==address)
+ other_bookings=call(b,'GET','/corporate/vehicle-reservations?from=2027-01-01T00:00:00Z&to=2027-02-01T00:00:00Z')
+ check('other company cannot list booking address',all(row['id']!=r['id'] for row in other_bookings))
+ extra=call(a,'POST','/corporate/vehicle-reservations',dict(booking,vehicle_id=va['id'],destination_address=' 테스트 도로 10 '))
+ check('new booking stores trimmed address',extra['destination_address']=='테스트 도로 10')
+ call(a,'DELETE',f"/corporate/vehicle-reservations/{extra['id']}")
+ assert call(a,'PUT',path,dict(booking,destination_address='   '))['destination_address'] is None
+ assert call(a,'PUT',path,dict(booking,destination_address='시험 주소'))['destination_address']=='시험 주소'
+ check('explicit null clears the address',call(a,'PUT',path,dict(booking,destination_address=None))['destination_address'] is None)
+ check('general vehicle audit excludes the address field',not sql("SELECT EXISTS(SELECT 1 FROM fleet_vehicle_audit WHERE owner_id=%s AND action IN ('reservation','reservation_cancel') AND (before_value ? 'destination_address' OR after_value ? 'destination_address'))",(a,)))
  call(a,'DELETE',f"/corporate/reservations/{r['id']}",expected=404);check('legacy API cannot delete asset booking')
  call(b,'PUT',f"/corporate/vehicle-reservations/{r['id']}",booking,404)
  call(a,'DELETE',f"/corporate/vehicle-reservations/{r['id']}");check('cancellation retained',sql('SELECT status FROM vehicle_reservations WHERE id=%s',(r['id'],))=='cancelled')

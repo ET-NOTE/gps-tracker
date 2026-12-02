@@ -771,7 +771,7 @@ function ReservationsTab({ devices, request }) {
     return { from, to };
   }, [viewMode, calYm, reservationDay]);
   const { data: allReservations, isLoading: loading, error: qError, refetch } = useReservations(resvParams, {refetchInterval: 60_000});
-  const searched = allReservations?.filter(r => [r.vehicle_name,r.device_name,r.license_plate,r.driver_name].join(' ').toLocaleLowerCase('ko-KR').includes(query.trim().toLocaleLowerCase('ko-KR')));
+  const searched = allReservations?.filter(r => [r.vehicle_name,r.device_name,r.license_plate,r.driver_name,r.destination_address].join(' ').toLocaleLowerCase('ko-KR').includes(query.trim().toLocaleLowerCase('ko-KR')));
   const list = searched?.filter(r => viewMode === 'calendar' || statusFilter === 'all' || (statusFilter === 'active' ? ['planned', 'in_progress'].includes(r.status) : r.status === statusFilter));
   const error = qError?.message || null;
 
@@ -788,7 +788,7 @@ function ReservationsTab({ devices, request }) {
             <button type="button" className="corporate-view-option" aria-pressed={viewMode==='list'} onClick={()=>setViewPersist('list')}><Icon name="list" size={16}/>목록</button>
             <button type="button" className="corporate-view-option" aria-pressed={viewMode==='calendar'} onClick={()=>setViewPersist('calendar')}><Icon name="clock" size={16}/>캘린더</button>
           </div>
-          <label className="corporate-reservation-search"><Icon name="search" size={16}/><input type="search" aria-label="예약 차량·사용자 검색" placeholder="차량·사용자 검색" value={query} onChange={e=>setQuery(e.target.value)}/></label>
+          <label className="corporate-reservation-search"><Icon name="search" size={16}/><input type="search" aria-label="예약 차량·사용자·주소 검색" placeholder="차량·사용자·주소 검색" value={query} onChange={e=>setQuery(e.target.value)}/></label>
           {viewMode==='calendar' && <input className="corporate-reservation-month" type="month" aria-label="예약 조회 월" value={calYm} onChange={e=>setCalYm(e.target.value||calYm)}/>}
           <BusinessButton primary icon="plus" onClick={()=>setEditing('new')}>새 예약</BusinessButton>
         </div>
@@ -829,7 +829,7 @@ function ReservationRow({r,onEdit,onDelete}) {
     <td><span className="corporate-reservation-badge" style={{color:state.color,background:state.bg}}>{state.label}</span>{imminent&&<small className="corporate-reservation-alert">{untilStart===0?'지금 시작':untilStart+'분 후 시작'}</small>}{returning&&<small className="corporate-reservation-alert">{untilEnd===0?'지금 반납':untilEnd+'분 후 반납'}</small>}</td>
     <td><strong>{r.vehicle_name||r.device_name||'차량'}</strong>{r.license_plate&&<small>{r.license_plate}</small>}</td>
     <td>{r.driver_name||'미지정'}</td><td>{kstDateTime(r.starts_at)}</td><td>{kstDateTime(r.ends_at)}</td>
-    <td><span>{r.purpose||'—'}</span>{r.note&&<small>{r.note}</small>}</td>
+    <td><span>{r.purpose||'—'}</span>{r.destination_address&&<small>{r.destination_address}</small>}{r.note&&<small>{r.note}</small>}</td>
     <td><div className="corporate-reservation-row-actions"><BusinessButton onClick={onEdit} aria-label={`예약 ${r.id} 상세·수정`}>상세·수정</BusinessButton>{r.status!=='cancelled'&&<BusinessButton onClick={onDelete} aria-label={`예약 ${r.id} 취소`}>취소</BusinessButton>}</div></td>
   </tr>;
 }
@@ -988,6 +988,7 @@ function ReservationDialog({ init, presetDate, devices, staff, onClose, onSaved 
   const [startsAt, setStartsAt] = useState(init ? isoToLocal(init.starts_at) : isoToLocal(defaultStart().toISOString()));
   const [endsAt,   setEndsAt]   = useState(init ? isoToLocal(init.ends_at)   : isoToLocal(new Date(defaultStart().getTime() + 3600_000).toISOString()));
   const [purpose,  setPurpose]  = useState(init?.purpose ?? '');
+  const [address, setAddress] = useState(init?.destination_address ?? '');
   const [reportPurpose,setReportPurpose]=useState(init?.report_purpose || '');
   const [note,     setNote]     = useState(init?.note ?? '');
   const [status,   setStatus]   = useState(init?.status ?? 'planned');
@@ -1009,6 +1010,11 @@ function ReservationDialog({ init, presetDate, devices, staff, onClose, onSaved 
       alertDialog({ title: '예약 시간 확인', body: '종료 시간을 시작 시간 이후로 선택해 주세요. 최대 1년까지 예약할 수 있습니다.', tone: 'danger' });
       return;
     }
+    const destination = address.trim();
+    if (Array.from(destination).length > 200) {
+      await alertDialog({ title: '목적지 주소 확인', body: '목적지 주소는 200자 이내로 입력해 주세요.', tone: 'danger' });
+      return;
+    }
     saving.current = true;
     setSubmitting(true);
     const body = {
@@ -1017,6 +1023,7 @@ function ReservationDialog({ init, presetDate, devices, staff, onClose, onSaved 
       starts_at:       start,
       ends_at:         end,
       purpose:         purpose.trim() || null,
+      ...(destination !== (init?.destination_address ?? '') ? { destination_address: destination || null } : {}),
       report_purpose: reportPurpose || null,
       note:            note.trim() || null,
       status,
@@ -1073,6 +1080,9 @@ function ReservationDialog({ init, presetDate, devices, staff, onClose, onSaved 
             placeholder="거래처 방문, 외근..." />
         </FormField>
 
+        <FormField label="목적지 주소 (선택)">
+          <input value={address} onChange={e => setAddress(e.target.value)} placeholder="도로명 또는 지번 주소" />
+        </FormField>
         <FormField label="메모 (선택)">
           <textarea value={note} onChange={e => setNote(e.target.value)}
             placeholder="예약 관련 내용을 입력하세요." />

@@ -126,7 +126,7 @@ def set_api(plan, source, digest):
     subprocess.run(["systemctl", "restart", "gps-tracker-api"], check=True)
 
 
-def prepare_web(plan):
+def prepare_web(plan, *, schema=115, migration_count=None):
     plan.new_web.mkdir(parents=True)
     with tarfile.open(plan.artifacts / "web.tar.gz") as archive:
         for item in archive:
@@ -149,8 +149,11 @@ def prepare_web(plan):
             shutil.copy2(old, target)
     if (plan.old_web / "uploads").is_symlink():
         (plan.new_web / "uploads").symlink_to((plan.old_web / "uploads").resolve(), target_is_directory=True)
-    (plan.new_web / "version.json").write_text(json.dumps(dict(release=plan.name, api_release=plan.previous_api if plan.web_only else plan.name, schema=115,
-        purpose="team review", source_commit=plan.source, feature_activation=False)) + "\n")
+    version = dict(release=plan.name, api_release=plan.previous_api if plan.web_only else plan.name,
+                   schema=schema, purpose="team review", source_commit=plan.source, feature_activation=False)
+    if migration_count is not None:
+        version["migration_count"] = migration_count
+    (plan.new_web / "version.json").write_text(json.dumps(version) + "\n")
     return public
 
 

@@ -37,8 +37,27 @@ struct Input {
     purpose: Option<String>,
     report_purpose: Option<String>,
     note: Option<String>,
+    #[serde(default, deserialize_with = "present_text")]
+    destination_address: Option<Option<String>>,
     status: Option<String>,
 }
+fn present_text<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> Result<Option<Option<String>>, D::Error> {
+    Option::<String>::deserialize(d).map(Some)
+}
+/// Trim the address, store blanks as NULL and refuse more than 200 characters.
+fn destination_address(value: Option<Option<String>>) -> AppResult<Option<Option<String>>> {
+    let Some(value) = value else { return Ok(None) };
+    let value = value.map(|s| s.trim().to_owned()).filter(|s| !s.is_empty());
+    if value.as_ref().is_some_and(|s| s.chars().count() > 200) {
+        return Err(AppError::BadRequest(
+            "목적지 주소는 200자 이내로 입력해 주세요.".into(),
+        ));
+    }
+    Ok(Some(value))
+}
+
 const ROW:&str="SELECT to_jsonb(r)||jsonb_build_object('vehicle_name',v.name,'license_plate',v.license_plate,'driver_name',COALESCE(r.driver_name_snapshot,s.name),'vehicle_id',r.fleet_vehicle_id) FROM vehicle_reservations r JOIN fleet_vehicles v ON v.id=r.fleet_vehicle_id AND v.owner_id=r.user_id LEFT JOIN staff s ON s.id=r.driver_staff_id AND s.user_id=r.user_id";
 async fn list(
     State(state): State<AppState>,
@@ -87,6 +106,7 @@ async fn save(
     input: Input,
     scope: Option<crate::auth::fleet::FleetScope>,
 ) -> AppResult<Value> {
+    let address = destination_address(input.destination_address)?;
     if input.ends_at <= input.starts_at
         || input.ends_at - input.starts_at > chrono::Duration::days(366)
     {
@@ -182,19 +202,25 @@ async fn save(
             ));
         }
     }
+    // The row is locked above. An older client omitting this field keeps the current value.
+    let address = address.unwrap_or_else(|| {
+        before
+            .as_ref()
+            .and_then(|r| r["destination_address"].as_str().map(str::to_owned))
+    });
     let saved: i64 = if let Some(id) = id {
-        sqlx::query_scalar("UPDATE vehicle_reservations SET fleet_vehicle_id=$3,device_id=NULL,driver_staff_id=$4,starts_at=$5,ends_at=$6,purpose=$7,note=$8,status=$9,report_purpose=$10,alerted_at=CASE WHEN starts_at IS DISTINCT FROM $5 OR fleet_vehicle_id IS DISTINCT FROM $3 THEN NULL ELSE alerted_at END,ended_alerted_at=CASE WHEN ends_at IS DISTINCT FROM $6 OR fleet_vehicle_id IS DISTINCT FROM $3 THEN NULL ELSE ended_alerted_at END,updated_at=clock_timestamp() WHERE id=$1 AND user_id=$2 RETURNING id")
-            .bind(id).bind(owner).bind(input.vehicle_id).bind(input.driver_staff_id).bind(input.starts_at).bind(input.ends_at).bind(input.purpose).bind(input.note).bind(status).bind(input.report_purpose).fetch_one(&mut *tx).await.map_err(booking_error)?
+        sqlx::query_scalar("UPDATE vehicle_reservations SET fleet_vehicle_id=$3,device_id=NULL,driver_staff_id=$4,starts_at=$5,ends_at=$6,purpose=$7,note=$8,status=$9,report_purpose=$10,destination_address=$11,alerted_at=CASE WHEN starts_at IS DISTINCT FROM $5 OR fleet_vehicle_id IS DISTINCT FROM $3 THEN NULL ELSE alerted_at END,ended_alerted_at=CASE WHEN ends_at IS DISTINCT FROM $6 OR fleet_vehicle_id IS DISTINCT FROM $3 THEN NULL ELSE ended_alerted_at END,updated_at=clock_timestamp() WHERE id=$1 AND user_id=$2 RETURNING id")
+            .bind(id).bind(owner).bind(input.vehicle_id).bind(input.driver_staff_id).bind(input.starts_at).bind(input.ends_at).bind(input.purpose).bind(input.note).bind(status).bind(input.report_purpose).bind(address).fetch_one(&mut *tx).await.map_err(booking_error)?
     } else {
-        sqlx::query_scalar("INSERT INTO vehicle_reservations(user_id,fleet_vehicle_id,driver_staff_id,starts_at,ends_at,purpose,note,status,report_purpose) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id")
-            .bind(owner).bind(input.vehicle_id).bind(input.driver_staff_id).bind(input.starts_at).bind(input.ends_at).bind(input.purpose).bind(input.note).bind(status).bind(input.report_purpose).fetch_one(&mut *tx).await.map_err(booking_error)?
+        sqlx::query_scalar("INSERT INTO vehicle_reservations(user_id,fleet_vehicle_id,driver_staff_id,starts_at,ends_at,purpose,note,status,report_purpose,destination_address) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id")
+            .bind(owner).bind(input.vehicle_id).bind(input.driver_staff_id).bind(input.starts_at).bind(input.ends_at).bind(input.purpose).bind(input.note).bind(status).bind(input.report_purpose).bind(address).fetch_one(&mut *tx).await.map_err(booking_error)?
     };
     let row: Value = sqlx::query_scalar(&format!("{ROW} WHERE r.id=$1 AND r.user_id=$2"))
         .bind(saved)
         .bind(owner)
         .fetch_one(&mut *tx)
         .await?;
-    sqlx::query("INSERT INTO fleet_vehicle_audit(owner_id,vehicle_id,action,before_value,after_value) VALUES($1,$2,'reservation',$3,$4)").bind(owner).bind(input.vehicle_id).bind(before).bind(&row).execute(&mut *tx).await?;
+    sqlx::query("INSERT INTO fleet_vehicle_audit(owner_id,vehicle_id,action,before_value,after_value) VALUES($1,$2,'reservation',$3::jsonb - 'destination_address',$4::jsonb - 'destination_address')").bind(owner).bind(input.vehicle_id).bind(before).bind(&row).execute(&mut *tx).await?;
     tx.commit().await?;
     Ok(row)
 }
@@ -222,7 +248,7 @@ async fn cancel(
         }
     }
     sqlx::query("UPDATE vehicle_reservations SET status='cancelled',updated_at=clock_timestamp() WHERE id=$1").bind(id).execute(&mut *tx).await?;
-    sqlx::query("INSERT INTO fleet_vehicle_audit(owner_id,vehicle_id,action,before_value,after_value) VALUES($1,$2,'reservation_cancel',$3,jsonb_build_object('reservation_id',$4::bigint))")
+    sqlx::query("INSERT INTO fleet_vehicle_audit(owner_id,vehicle_id,action,before_value,after_value) VALUES($1,$2,'reservation_cancel',$3::jsonb - 'destination_address',jsonb_build_object('reservation_id',$4::bigint))")
         .bind(user.user_id).bind(before["fleet_vehicle_id"].as_i64().unwrap()).bind(before).bind(id).execute(&mut *tx).await?;
     tx.commit().await?;
     Ok(Json(serde_json::json!({"ok":true})))
@@ -233,5 +259,51 @@ fn booking_error(e: sqlx::Error) -> AppError {
         AppError::Conflict("이용 시간이 겹치는 예약이 있습니다.".into())
     } else {
         AppError::Database(e)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+    fn input(extra: Value) -> Input {
+        let mut body = json!({"vehicle_id":1,"starts_at":"2026-11-20T00:00:00Z","ends_at":"2026-11-20T01:00:00Z"});
+        body.as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
+        serde_json::from_value(body).unwrap()
+    }
+    #[test]
+    fn absent_address_keeps_and_null_or_blank_clears() {
+        assert_eq!(
+            destination_address(input(json!({})).destination_address).unwrap(),
+            None
+        );
+        assert_eq!(
+            destination_address(input(json!({"destination_address":null})).destination_address)
+                .unwrap(),
+            Some(None)
+        );
+        assert_eq!(
+            destination_address(input(json!({"destination_address":"   "})).destination_address)
+                .unwrap(),
+            Some(None)
+        );
+        assert_eq!(
+            destination_address(
+                input(json!({"destination_address":"  서울특별시 강남구 테헤란로 123 "}))
+                    .destination_address
+            )
+            .unwrap(),
+            Some(Some("서울특별시 강남구 테헤란로 123".into()))
+        );
+    }
+    #[test]
+    fn address_is_limited_to_200_characters() {
+        assert!(destination_address(Some(Some("가".repeat(200)))).is_ok());
+        assert!(matches!(
+            destination_address(Some(Some("가".repeat(201)))),
+            Err(AppError::BadRequest(_))
+        ));
     }
 }

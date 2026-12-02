@@ -3,7 +3,7 @@ Run --check first. --apply requires a dedicated GPS database, privileged mainten
 connection in a mode-600 DSN file, and an unused output path for runtime credentials.
 No production address is embedded; this tool is not invoked on production by the tests.
 """
-import argparse,json,pathlib,os,secrets,stat
+import argparse,hashlib,json,pathlib,os,secrets,stat
 import psycopg2
 from psycopg2 import sql
 
@@ -15,7 +15,13 @@ def run(dsn,apply=False,secret_out=None):
   c.execute("SELECT nspname FROM pg_namespace WHERE nspname NOT IN ('public','information_schema','timescaledb_experimental','timescaledb_information') AND nspname NOT LIKE 'pg_%' AND nspname NOT LIKE '_timescaledb_%'")
   if c.fetchall():raise RuntimeError('unreviewed schema: stop rather than changing other projects')
   c.execute("SELECT max(version) FROM _sqlx_migrations WHERE success");version=c.fetchone()[0]
-  if version not in (102,103,104,105,106,107,108,109,110,111,112,113,114,115):raise RuntimeError('reviewed schema 102/103/104/105/106/107/108/109/110/111/112/113/114/115 required')
+  if version == 135:
+   c.execute("SELECT version,encode(checksum,'hex'),success FROM _sqlx_migrations ORDER BY version")
+   entries=c.fetchall()
+   digest=hashlib.sha256(''.join(f'{v}:{h}\n' for v,h,_ in entries).encode()).hexdigest()
+   if not all(ok for _,_,ok in entries) or digest!='3420e02d25048da41959556d5582657b83451db91d96c0979b2430d409d968ce':
+    raise RuntimeError('reviewed reservation schema 1..115 plus 135 required')
+  elif version not in range(102,116):raise RuntimeError('reviewed schema 102..115 or reservation schema 1..115 plus 135 required')
   c.execute("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind IN ('r','p','S','v','m')")
   count=c.fetchone()[0]
   report={'database':name,'schema':version,'public_objects':count,'apply':apply,'roles':['gps_schema_owner','gps_runtime']}
