@@ -1,0 +1,31 @@
+{
+  "environment": "dev",
+  "period_kst": [
+    "2026-06-01",
+    "2026-06-30"
+  ],
+  "vehicle_count": 1,
+  "purposes": "all",
+  "source": "signed-in vehicle trip detail and its monthly NTS download",
+  "screen": {
+    "total_rows": 70,
+    "confirmed_rows": 42,
+    "excluded_rows": 28,
+    "confirmed_distance_km": 614.55,
+    "confirmed_displayed_rows_sum_km": 614.57
+  },
+  "workbook": {
+    "sha256": "3bd6ad983eb097cd94fd506ce465f45fbf431b9f601d67a5ad0dab3723c09f64",
+    "bytes": 11091,
+    "all_rows": 70,
+    "confirmed_rows": 42,
+    "excluded_rows": 28,
+    "odometer_pairs": 0,
+    "confirmed_column_7_sum_km": 614.57,
+    "total_cell": "F83",
+    "total_km": 614.57
+  },
+  "form_minus_screen_km": 0.02,
+  "form_minus_displayed_row_sum_km": 0,
+  "production_data_copied": false
+}

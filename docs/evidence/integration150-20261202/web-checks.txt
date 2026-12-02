@@ -1,0 +1,14 @@
+# Subtest: calendar overflow lists every matching booking across KST month boundaries and returns from editing
+ok 118 - calendar overflow lists every matching booking across KST month boundaries and returns from editing
+# Subtest: long and multiline notes have stable row references and all original text in the appendix
+ok 322 - long and multiline notes have stable row references and all original text in the appendix
+# Subtest: form total sums individually rounded eligible trips when the raw distance rounds differently
+ok 339 - form total sums individually rounded eligible trips when the raw distance rounds differently
+# Subtest: NTS PDF uses all nine template fields and the same classified totals as CSV
+ok 451 - NTS PDF uses all nine template fields and the same classified totals as CSV
+ok 461 - reconnect resubscribes, requests history repair and drops queued data after logout
+1..461
+# tests 461
+# pass 461
+# fail 0
+✓ built in 2.94s

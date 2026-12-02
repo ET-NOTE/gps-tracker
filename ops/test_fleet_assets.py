@@ -1,5 +1,6 @@
 """Vehicle/SIM separation regression. Synthetic records, private clone only."""
 import base64,datetime,hashlib,hmac,io,json,pathlib,sys,time,urllib.error,urllib.parse,urllib.request,uuid,zipfile
+import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 import psycopg2
 envpath,base=sys.argv[1:3]
@@ -151,6 +152,25 @@ try:
  blob=call(a,'GET',f"/corporate/report.xlsx?scope=vehicles&type=nts&month=2026-10&vehicle_ids={va['id']}",binary=True)
  with zipfile.ZipFile(io.BytesIO(blob)) as z:
   strings=z.read('xl/sharedStrings.xml').decode();names=z.read('xl/workbook.xml').decode();check('vehicle XLSX includes boundary review and asset',('합계 제외' in strings and '독립 차량 A' in names))
+ # Long notes from two vehicles must lead to the right appendix and printed footer.
+ for hour,tag in [(1,'NOTE-FIRST'),(3,'NOTE-SECOND')]:
+  start=datetime.datetime(2026,10,8,hour,tzinfo=datetime.timezone.utc)
+  sql('INSERT INTO trip_annotations(user_id,device_id,trip_started_at,note) VALUES(%s,%s,%s,%s) ON CONFLICT (device_id,user_id,trip_started_at) DO UPDATE SET note=EXCLUDED.note',(a,d1,start,(tag+'\n')*35))
+ blob=call(a,'GET',f"/corporate/report.xlsx?scope=vehicles&type=nts&month=2026-10&vehicle_ids={va['id']},{vb['id']}",binary=True)
+ with zipfile.ZipFile(io.BytesIO(blob)) as z:
+  ns={'s':'http://schemas.openxmlformats.org/spreadsheetml/2006/main'}
+  names=[e.attrib['name'] for e in ET.fromstring(z.read('xl/workbook.xml')).findall('s:sheets/s:sheet',ns)]
+  strings=[''.join(e.itertext()) for e in ET.fromstring(z.read('xl/sharedStrings.xml')).findall('s:si',ns)]
+  check('one appendix per vehicle with long notes',names[2:]==['비고 부록 1','비고 부록 2'])
+  def sheet_parts(index):
+   sheet=ET.fromstring(z.read(f'xl/worksheets/sheet{index}.xml'))
+   text=' '.join(strings[int(cell.findtext('s:v',namespaces=ns))] for cell in sheet.findall('.//s:c[@t="s"]',ns))
+   return text,sheet.findtext('s:headerFooter/s:oddFooter',namespaces=ns)
+  for i,name in enumerate(names[:2],1):
+   body,footer=sheet_parts(i)
+   notes,note_footer=sheet_parts(i+2)
+   own,other=('NOTE-FIRST','NOTE-SECOND') if '독립 차량 A' in name else ('NOTE-SECOND','NOTE-FIRST')
+   check(f'vehicle {i} appendix matches row reference, note contents and footer',names[i+1] in body and own in notes and other not in notes and footer and note_footer==footer)
  check('audit exists',len(call(a,'GET',f"/corporate/vehicles/{va['id']}/audit"))>=3)
  print(json.dumps({'passed':len(checks),'checks':checks},ensure_ascii=False))
 finally:

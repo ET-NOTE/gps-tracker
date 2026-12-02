@@ -121,3 +121,12 @@ test('manual and merged correction distances are identified as trip records, not
   assert.match(pdfText,/운행기록 거리 대체 1건/);assert.doesNotMatch(pdfText,/GPS (?:대체|기준|참고)/);
  }
 });
+
+test('form total sums individually rounded eligible trips when the raw distance rounds differently', () => {
+ const trips = [trip('business', 1005), trip('business', 1005), {...trip('business', 5000), ended_at:null}];
+ const form = ntsTripReport(trips, context).printForm;
+ assert.equal(form.includedCount, 2);
+ assert.equal(form.excludedCount, 1);
+ assert.equal(form.total, 2.02);
+ assert.equal((trips[0].distance_m + trips[1].distance_m) / 1000, 2.01);
+});
