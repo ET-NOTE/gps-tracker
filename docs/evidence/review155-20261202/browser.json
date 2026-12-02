@@ -1,0 +1,19 @@
+{
+  "login": 200,
+  "live_history_rows": 3,
+  "live_calendar_detail": true,
+  "production_reservation_writes": 0,
+  "fixture": {
+    "intercepted_writes": [
+      "PUT",
+      "DELETE"
+    ],
+    "search_and_purpose_and_status": true,
+    "unclassified_cancelled_row": true,
+    "desktop_drawer": true,
+    "mobile_overflow_drawer": true,
+    "edit_refetched": true,
+    "cancel_decline_and_confirm": true,
+    "keyboard_focus_restored": true
+  }
+}

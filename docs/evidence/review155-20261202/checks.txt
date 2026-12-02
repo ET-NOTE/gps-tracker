@@ -1,0 +1,18 @@
+ok 124 - usage filter combines with search, counts and calendar including legacy unclassified bookings
+ok 125 - detail refreshes, protects read-only viewing and keeps the drawer on a failed cancellation
+# tests 467
+# pass 467
+# fail 0
+# skipped 0
+✓ built in 2.93s
+
+test_reservation_web_and_fallback_use_the_sparse_ledger (test_team_review_deploy.ReleaseSwitchTest.test_reservation_web_and_fallback_use_the_sparse_ledger) ... ok
+test_restores_old_web_and_api_on_public_check_failure (test_team_review_deploy.ReleaseSwitchTest.test_restores_old_web_and_api_on_public_check_failure) ... ok
+test_switches_to_verified_release (test_team_review_deploy.ReleaseSwitchTest.test_switches_to_verified_release) ... ok
+test_web_only_switch_and_rollback_keep_api_running (test_team_review_deploy.ReleaseSwitchTest.test_web_only_switch_and_rollback_keep_api_running) ... ok
+test_switch_and_recovery (test_review154_deploy.AddressSwitchTest.test_switch_and_recovery) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.012s
+
+OK
