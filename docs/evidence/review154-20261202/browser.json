@@ -1,0 +1,14 @@
+{
+  "production_login": 200,
+  "production_booking_query": 200,
+  "historical_visible_rows": 3,
+  "returned_address_field": 3,
+  "live_new_dialog": true,
+  "fixture": {
+    "desktop_create": true,
+    "search_match_and_no_match": true,
+    "unchanged_field_omitted": true,
+    "mobile_clear": true,
+    "submitted_to_server": false
+  }
+}
