@@ -1,4 +1,4 @@
-"""Install a verified team-review web/API pair on the existing schema 115."""
+"""Install a verified team-review web/API pair against an exact reviewed migration set."""
 import argparse
 import datetime
 import fcntl
@@ -15,6 +15,10 @@ import time
 import urllib.request
 from dataclasses import dataclass
 
+MIGRATION_SETS = {
+    "1..115": (115, 115, "68890bce05837d65c26ffb342b847c555276891cf8e4a4948cb982372735a932"),
+    "1..115,135": (135, 116, "3420e02d25048da41959556d5582657b83451db91d96c0979b2430d409d968ce"),
+}
 
 @dataclass(frozen=True)
 class Release:
@@ -26,8 +30,11 @@ class Release:
     new_digest: str
     web_digest: str
     web_only: bool = False
+    migration_set: str = "1..115"
 
     def __post_init__(self):
+        if self.migration_set not in MIGRATION_SETS:
+            raise ValueError("unknown migration set")
         if not isinstance(self.web_only, bool) or self.web_only != (self.old_digest == self.new_digest):
             raise ValueError("web-only releases must retain the current API digest")
         for name in (self.name, self.previous_web, self.previous_api):
@@ -65,7 +72,6 @@ REVIEW148 = Release(
 )
 API = Path("/home/mmm/projects/gps-tracker-api/bin/gps-tracker-api")
 WEB = Path("/home/mmm/gps-tracker-web/dist-root")
-MIGRATIONS = "68890bce05837d65c26ffb342b847c555276891cf8e4a4948cb982372735a932"
 
 
 def require(condition, message):
@@ -90,12 +96,12 @@ def local_health(release):
     raise RuntimeError("unexpected local API health")
 
 
-def check_migrations():
+def check_migrations(migration_set):
     query = """SELECT version || ':' || encode(checksum,'hex') FROM _sqlx_migrations
                ORDER BY version"""
     prefix = ["runuser", "-u", "postgres", "--", "psql", "-XAt", "-v", "ON_ERROR_STOP=1", "-d", "gps_tracker", "-c"]
     rows = subprocess.check_output(prefix + [query])
-    require(hashlib.sha256(rows).hexdigest() == MIGRATIONS, "migration checksums differ")
+    require(hashlib.sha256(rows).hexdigest() == MIGRATION_SETS[migration_set][2], "migration checksums differ")
     require(subprocess.check_output(prefix + ["SELECT count(*) FROM _sqlx_migrations WHERE NOT success"]).strip() == b"0", "unsuccessful migration")
 
 
@@ -105,7 +111,7 @@ def preflight(plan):
         require(sha(plan.artifacts / "gps-tracker-api") == plan.new_digest, "API artifact mismatch")
     require(sha(plan.artifacts / "web.tar.gz") == plan.web_digest, "web artifact mismatch")
     require(not plan.new_web.parent.exists() and not plan.backup.exists(), "release already staged or used")
-    check_migrations()
+    check_migrations(plan.migration_set)
     return local_health(plan.previous_api)
 
 
@@ -169,7 +175,8 @@ def public_check(plan, files):
 
 def apply(plan):
     health = preflight(plan)
-    new_assets = prepare_web(plan)
+    schema, count, _ = MIGRATION_SETS[plan.migration_set]
+    new_assets = prepare_web(plan, schema=schema, migration_count=count if count != schema else None)
     plan.backup.mkdir(mode=0o700)
     previous = plan.backup / "api.previous"
     if not plan.web_only:
@@ -185,7 +192,7 @@ def apply(plan):
         files = [("/corporate", plan.new_web / "index.html"), ("/version.json", plan.new_web / "version.json")]
         files.extend(("/" + p.relative_to(plan.new_web).as_posix(), p) for p in new_assets)
         public_check(plan, files)
-        check_migrations()
+        check_migrations(plan.migration_set)
     except BaseException:
         if WEB.resolve() == plan.new_web:
             set_web(plan, plan.old_web)
@@ -194,7 +201,7 @@ def apply(plan):
         local_health(plan.previous_api)
         raise
     print(json.dumps(dict(started=started.isoformat(), verified=datetime.datetime.now(datetime.timezone.utc).isoformat(),
-                          health=health, public_files_verified=len(files), migrations_verified=115,
+                          health=health, public_files_verified=len(files), migrations_verified=count,
                           api_sha256=sha(API), previous_web=str(plan.old_web), backup=str(plan.backup)), indent=2))
 
 

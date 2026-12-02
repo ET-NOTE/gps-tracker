@@ -87,6 +87,13 @@
  .corporate-reservation-search {display:flex;align-items:center;gap:8px;padding:0 10px;border:1px solid var(--border);border-radius:4px;min-width:240px;max-width:380px;flex:1;color:var(--text-2)}
  .corporate-reservation-search input {width:100%;min-width:0;background:transparent;border:0;color:var(--text);padding:6px 0;outline-offset:1px}
  .corporate-reservation-month {border:1px solid var(--border);background:var(--surface);color:var(--text);padding:6px 10px}
+ .corporate-reservation-usage {display:flex;align-items:center;gap:8px;color:var(--text-2);white-space:nowrap}
+ .corporate-reservation-usage select {min-height:44px;padding:6px 10px;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:4px;font:inherit}
+ .corporate-booking-vehicle {display:flex;align-items:center;gap:12px}
+ .corporate-booking-vehicle>div {min-width:0;flex:1;overflow-wrap:anywhere}
+ .corporate-booking-vehicle small {display:block;color:var(--text-2)}
+ .corporate-booking-facts>div {padding:10px 0;border-bottom:1px solid var(--border)}
+ .corporate-booking-facts dd {min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}
  .corporate-reservation-hint {font-size:16px;color:var(--text-2);line-height:1.6}
  .corporate-reservation-tool-row>.corporate-reservation-hint:last-child {margin-left:auto}
  .corporate-reservation-ledger {overflow:hidden;display:flex;flex-direction:column;min-height:min(520px,60vh)}

@@ -13,7 +13,7 @@ import review148_deploy as deploy
 
 
 class ReleaseSwitchTest(unittest.TestCase):
-    def exercise_switch(self, fail_public_check, web_only=False):
+    def exercise_switch(self, fail_public_check, web_only=False, migration_set="1..115"):
         with tempfile.TemporaryDirectory() as temp, ExitStack() as stack:
             root = Path(temp)
             old = root / "baseline" / "web"
@@ -36,13 +36,13 @@ class ReleaseSwitchTest(unittest.TestCase):
                     tar.addfile(member, io.BytesIO(data))
             plan = SimpleNamespace(name="test-release", source="f" * 40, previous_api="baseline",
                                    old_web=old, new_web=root / "release" / "web", backup=root / "backup",
-                                   artifacts=artifacts, old_digest=deploy.sha(api),
+                                   artifacts=artifacts, old_digest=deploy.sha(api), migration_set=migration_set,
                                    web_only=web_only, new_digest=deploy.sha(api if web_only else candidate), web_digest=deploy.sha(archive))
             if web_only:
                 candidate.unlink()
             stack.enter_context(patch.object(deploy, "API", api))
             stack.enter_context(patch.object(deploy, "WEB", web))
-            stack.enter_context(patch.object(deploy, "check_migrations"))
+            check_db = stack.enter_context(patch.object(deploy, "check_migrations"))
             restart = stack.enter_context(patch.object(deploy.subprocess, "run"))
 
             def health(release):
@@ -57,6 +57,9 @@ class ReleaseSwitchTest(unittest.TestCase):
                 self.assertIn("/car-images/model.jpg", dict(files))
                 version = json.loads((web / "version.json").read_text())
                 self.assertEqual(version["api_release"], plan.previous_api if web_only else plan.name)
+                self.assertEqual(version["schema"], 135 if migration_set == "1..115,135" else 115)
+                if migration_set == "1..115,135":
+                    self.assertEqual(version["migration_count"], 116)
                 self.assertEqual(release, plan)
                 if fail_public_check:
                     raise RuntimeError("public check failed")
@@ -78,6 +81,8 @@ class ReleaseSwitchTest(unittest.TestCase):
                 self.assertFalse((plan.backup / "api.previous").exists())
             else:
                 self.assertEqual(deploy.sha(plan.backup / "api.previous"), plan.old_digest)
+            self.assertTrue(check_db.called)
+            self.assertTrue(all(c.args == (migration_set,) for c in check_db.call_args_list))
 
     def test_switches_to_verified_release(self):
         self.exercise_switch(False)
@@ -89,6 +94,11 @@ class ReleaseSwitchTest(unittest.TestCase):
         for fail in (False, True):
             with self.subTest(fail_public_check=fail):
                 self.exercise_switch(fail, web_only=True)
+
+    def test_reservation_web_and_fallback_use_the_sparse_ledger(self):
+        for fail in (False, True):
+            with self.subTest(fail_public_check=fail):
+                self.exercise_switch(fail, web_only=True, migration_set="1..115,135")
 
 
 if __name__ == "__main__":

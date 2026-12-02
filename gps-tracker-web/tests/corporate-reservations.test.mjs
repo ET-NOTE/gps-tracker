@@ -45,6 +45,7 @@ async function mount(t,{data=reservations,request}={}){
   '../lib/businessWorkspace':businessWorkspace,'../lib/ntsReport':ntsReport,'../lib/monthlySummary':monthlySummary,'../lib/tripOdometer':tripOdometer,
   '../lib/tripQuality':tripQuality,'../lib/tripAssignments':tripAssignments,'../lib/incompleteTrips':incompleteTrips};
  await mod.link(name=>{
+  if(name==='./business/BusinessDrawer')return moduleOf({default:({title,children,onClose})=>React.createElement('section',{role:'dialog','aria-label':title,onClose},children)});
   if(real[name])return moduleOf(real[name]);
   const exports={default:noop,saveBlob:async()=>({status:'saved'}),api:{},subjectReport:r=>r,subjectScopeNote:'',CompanySubjectMappings:noop,
    corporateAttention:noop,corporateVehicleName:noop,terminalName:noop,missingMaintenance:noop,corporateGroups:[],corporateTabs:[],
@@ -75,18 +76,18 @@ async function mount(t,{data=reservations,request}={}){
 
 test('reservation search, status counts and table rows share the same query scope',async t=>{
  const {r,calls}=await mount(t);
- assert.deepEqual(rowIds(r),['예약 1 상세·수정','예약 2 상세·수정']);
+ assert.deepEqual(rowIds(r),['예약 1 상세','예약 2 상세']);
  assert.ok(button(r,'전체 (5)'));assert.ok(button(r,'예정·진행 (2)'));assert.ok(button(r,'완료 (2)'));assert.ok(button(r,'취소 (1)'));
  const scope=calls.query.at(-1);
  await act(async()=>r.root.findByProps({'aria-label':'예약 차량·사용자·주소 검색'}).props.onChange({target:{value:' 김영업 '}}));
  assert.ok(button(r,'전체 (3)'));assert.ok(button(r,'예정·진행 (1)'));assert.ok(button(r,'완료 (1)'));assert.ok(button(r,'취소 (1)'));
- assert.deepEqual(rowIds(r),['예약 1 상세·수정']);
+ assert.deepEqual(rowIds(r),['예약 1 상세']);
  await act(async()=>button(r,'완료 (1)').props.onClick());
- assert.deepEqual(rowIds(r),['예약 3 상세·수정']);
+ assert.deepEqual(rowIds(r),['예약 3 상세']);
  await act(async()=>button(r,'전체 (3)').props.onClick());
  assert.equal(rowIds(r).length,3);
  await act(async()=>r.root.findByProps({'aria-label':'예약 차량·사용자·주소 검색'}).props.onChange({target:{value:'987나'}}));
- assert.deepEqual(rowIds(r),['예약 2 상세·수정']);
+ assert.deepEqual(rowIds(r),['예약 2 상세']);
  assert.deepEqual(calls.query.at(-1),scope,'search and status do not change the date query');
  await act(async()=>r.root.findByProps({'aria-label':'예약 차량·사용자·주소 검색'}).props.onChange({target:{value:'없는 차량'}}));
  assert.equal(rowIds(r).length,0);assert.match(text(r.toJSON()),/검색 결과가 없습니다/);assert.ok(button(r,'전체 (0)'));
@@ -96,7 +97,7 @@ test('a reservation refresh error hides stale rows and counts in both list and c
  const {r,state,calls,rerender}=await mount(t);
  state.error=Error('조회 실패');await rerender();
  assert.equal(r.root.findAllByType('table').length,0);assert.ok(button(r,'전체 (—)'));assert.ok(button(r,'예정·진행 (—)'));
- assert.equal(r.root.findAll(n=>n.type==='button'&&n.props['aria-label']?.includes('상세·수정')).length,0);
+ assert.equal(r.root.findAll(n=>n.type==='button'&&n.props['aria-label']?.includes('상세')).length,0);
  await act(async()=>button(r,'다시 시도').props.onClick());assert.equal(calls.retry,1);
  await act(async()=>button(r,'캘린더').props.onClick());
  assert.equal(r.root.findAllByProps({className:'corporate-calendar-event'}).length,0);
@@ -147,8 +148,12 @@ test('calendar overflow lists every matching booking across KST month boundaries
    }
    assert.match(text(actions[2].children),day===dates[0]?/12:00 ~ 2026-12-01 02:00/:/2026-11-30 12:00 ~ 02:00/);
    await press(actions[2]);
+   const details=r.root.findByProps({'aria-label':'예약 상세'});
+   assert.match(text(details.children),/방문 4/);
+   await press(button(r,'예약 수정'));
    assert.equal(r.root.findByProps({placeholder:'거래처 방문, 외근...'}).props.value,bookings[2].purpose);
    await act(()=>r.root.findByProps({'aria-label':'예약 편집'}).props.onClose());
+   await act(()=>details.props.onClose());
    assert.equal(r.root.findAllByProps({role:'dialog'}).length,1);
    await act(()=>dayDialog.props.onClose());
  }
@@ -163,11 +168,16 @@ test('calendar overflow lists every matching booking across KST month boundaries
 
 test('reservation row details save the selected booking and cancellation remains confirmed',async t=>{
  const {r,state,calls}=await mount(t);
- await act(async()=>r.root.findByProps({'aria-label':'예약 1 상세·수정'}).props.onClick());
- assert.equal(r.root.findByProps({role:'dialog'}).props['aria-label'],'예약 편집');
+ await act(async()=>r.root.findByProps({'aria-label':'예약 1 상세'}).props.onClick());
+ const details=r.root.findByProps({'aria-label':'예약 상세'});
+ assert.ok(text(details.children).includes('방문 1'));
+ assert.equal(calls.update.length,0);
+ await act(async()=>button(r,'예약 수정').props.onClick());
+ assert.ok(r.root.findByProps({'aria-label':'예약 편집'}));
  assert.equal(r.root.findByProps({placeholder:'거래처 방문, 외근...'}).props.value,'방문 1');
  await act(async()=>r.root.findByProps({placeholder:'거래처 방문, 외근...'}).props.onChange({target:{value:' 수정한 방문 '}}));
  await act(async()=>button(r,'저장').props.onClick());
+ await act(()=>details.props.onClose());
  assert.equal(r.root.findAllByProps({role:'dialog'}).length,0);
  assert.equal(calls.update[0].id,1);assert.equal(calls.update[0].body.vehicle_id,100);assert.equal(calls.update[0].body.purpose,'수정한 방문');
  assert.equal(calls.update[0].body.starts_at,reservations[0].starts_at.replace('Z','.000Z'));
@@ -178,7 +188,7 @@ test('reservation row details save the selected booking and cancellation remains
  state.cancelError=Error('이미 변경된 예약');await act(async()=>r.root.findByProps({'aria-label':'예약 2 취소'}).props.onClick());
  assert.equal(calls.alerts.at(-1).title,'예약 취소 실패');assert.equal(calls.alerts.at(-1).body,'이미 변경된 예약');
  await act(async()=>button(r,'취소 (1)').props.onClick());
- assert.deepEqual(rowIds(r),['예약 4 상세·수정']);assert.equal(r.root.findAllByProps({'aria-label':'예약 4 취소'}).length,0);
+ assert.deepEqual(rowIds(r),['예약 4 상세']);assert.equal(r.root.findAllByProps({'aria-label':'예약 4 취소'}).length,0);
 });
 
 test('destination can be searched, edited and cleared while untouched addresses are omitted',async t=>{
@@ -186,8 +196,11 @@ test('destination can be searched, edited and cleared while untouched addresses 
  const {r,calls}=await mount(t,{data});
  const search=r.root.findByProps({'aria-label':'예약 차량·사용자·주소 검색'});
  await act(async()=>search.props.onChange({target:{value:'시험로'}}));
- assert.deepEqual(rowIds(r),['예약 1 상세·수정']);
- const open=()=>act(async()=>r.root.findByProps({'aria-label':'예약 1 상세·수정'}).props.onClick());
+ assert.deepEqual(rowIds(r),['예약 1 상세']);
+ const open=async()=>{
+   if(!r.root.findAllByProps({'aria-label':'예약 상세'}).length)await act(()=>r.root.findByProps({'aria-label':'예약 1 상세'}).props.onClick());
+   await act(()=>button(r,'예약 수정').props.onClick());
+ };
  const field=()=>r.root.findByProps({placeholder:'도로명 또는 지번 주소'});
  const save=()=>act(async()=>button(r,'저장').props.onClick());
  await open();assert.equal(field().props.value,'서울 시험로 12');await save();
@@ -196,4 +209,41 @@ test('destination can be searched, edited and cleared while untouched addresses 
  assert.equal(calls.update.at(-1).body.destination_address,'새 주소');
  await open();await act(async()=>field().props.onChange({target:{value:'   '}}));await save();
  assert.equal(calls.update.at(-1).body.destination_address,null);
+});
+
+test('usage filter combines with search, counts and calendar including legacy unclassified bookings',async t=>{
+ const data=reservations.map((r,i)=>({...r,report_purpose:['business',null,'commute','other',undefined][i]}));
+ const {r,calls}=await mount(t,{data});
+ const usage=r.root.find(n=>n.type==='label'&&text(n.children).startsWith('운행 용무')).findByType('select');
+ const filter=value=>act(()=>usage.props.onChange({target:{value}}));
+ const search=r.root.findByProps({'aria-label':'예약 차량·사용자·주소 검색'});
+ const scope=calls.query.at(-1);
+ await filter('unspecified');
+ assert.deepEqual(rowIds(r),['예약 2 상세']);assert.ok(button(r,'전체 (2)'));assert.ok(button(r,'완료 (1)'));
+ await act(()=>button(r,'전체 (2)').props.onClick());assert.equal(rowIds(r).length,2);
+ await act(()=>search.props.onChange({target:{value:'지원 차량'}}));assert.deepEqual(rowIds(r),['예약 5 상세']);
+ await act(()=>search.props.onChange({target:{value:''}}));await filter('other');assert.deepEqual(rowIds(r),['예약 4 상세']);
+ await filter('business');assert.deepEqual(rowIds(r),['예약 1 상세']);await filter('commute');assert.deepEqual(rowIds(r),['예약 3 상세']);
+ assert.deepEqual(calls.query.at(-1),scope);
+ await act(()=>button(r,'캘린더').props.onClick());
+ const events=r.root.findAllByProps({className:'corporate-calendar-event'});assert.equal(events.length,1);
+ await act(()=>events[0].props.onClick({currentTarget:{focus(){}}}));
+ assert.ok(text(r.root.findByProps({'aria-label':'예약 상세'}).children).includes('출퇴근'));
+});
+
+test('detail refreshes, protects read-only viewing and keeps the drawer on a failed cancellation',async t=>{
+ const {r,state,calls,rerender}=await mount(t);
+ await act(()=>r.root.findByProps({'aria-label':'예약 1 상세'}).props.onClick());
+ const detail=()=>r.root.findByProps({'aria-label':'예약 상세'});
+ state.data=[{...reservations[0],destination_address:'테스트 현장',note:'새 메모'}];await rerender();
+ assert.match(text(detail().children),/테스트 현장/);assert.match(text(detail().children),/새 메모/);
+ assert.deepEqual([calls.cancel.length,calls.update.length,calls.create.length],[0,0,0]);
+ state.confirm=false;await act(async()=>button(r,'예약 취소').props.onClick());assert.ok(detail());assert.equal(calls.cancel.length,0);
+ state.confirm=true;state.cancelError=Error('변경됨');await act(async()=>button(r,'예약 취소').props.onClick());
+ assert.ok(detail());assert.equal(calls.alerts.at(-1).title,'예약 취소 실패');
+ state.cancelError=null;await act(async()=>button(r,'예약 취소').props.onClick());
+ assert.deepEqual(calls.cancel,[1]);assert.equal(r.root.findAllByProps({'aria-label':'예약 상세'}).length,0);
+ await act(()=>r.root.findByProps({'aria-label':'예약 1 상세'}).props.onClick());
+ state.data=[];await rerender();assert.equal(r.root.findAllByProps({'aria-label':'예약 상세'}).length,0);
+ await act(()=>button(r,'새 예약').props.onClick());assert.ok(r.root.findByProps({'aria-label':'새 예약'}));
 });

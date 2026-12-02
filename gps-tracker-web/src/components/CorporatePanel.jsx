@@ -40,6 +40,7 @@ import {
 } from '../state';
 import { useQuery,useQueryClient } from '@tanstack/react-query';
 import CarImage from './CarImage';
+import BusinessDrawer from './business/BusinessDrawer';
 import CarPhotoCredits from './CarPhotoCredits';
 import './business/corporate-console.css';
 import './business/corporate-trips-cartax.css';
@@ -740,7 +741,9 @@ const RESV_STATUS = {
 
 function ReservationsTab({ devices, request }) {
   const [statusFilter, setStatusFilter] = useState('active');   // active | all | completed | cancelled
+  const [usageFilter, setUsageFilter] = useState('');
   const [query, setQuery] = useState('');
+  const [detailId, setDetailId] = useState(null);
   const [editing, setEditing] = useState(null);   // null | 'new' | {id, ...} | {new: 'YYYY-MM-DD'}
   useEffect(() => { if (request?.new) setEditing('new'); else if (request?.reservation) setEditing(request.reservation); }, [request]);
   // (2026-07-28) Stage-4F-2: 뷰 모드 (리스트 / 캘린더).
@@ -771,9 +774,29 @@ function ReservationsTab({ devices, request }) {
     return { from, to };
   }, [viewMode, calYm, reservationDay]);
   const { data: allReservations, isLoading: loading, error: qError, refetch } = useReservations(resvParams, {refetchInterval: 60_000});
-  const searched = allReservations?.filter(r => [r.vehicle_name,r.device_name,r.license_plate,r.driver_name,r.destination_address].join(' ').toLocaleLowerCase('ko-KR').includes(query.trim().toLocaleLowerCase('ko-KR')));
+  const searchTerm = query.trim().toLocaleLowerCase('ko-KR');
+  const searched = allReservations?.filter(r =>
+    (!usageFilter || (r.report_purpose || 'unspecified') === usageFilter) &&
+    [r.vehicle_name,r.device_name,r.license_plate,r.driver_name,r.destination_address].join(' ').toLocaleLowerCase('ko-KR').includes(searchTerm));
   const list = searched?.filter(r => viewMode === 'calendar' || statusFilter === 'all' || (statusFilter === 'active' ? ['planned', 'in_progress'].includes(r.status) : r.status === statusFilter));
   const error = qError?.message || null;
+  const detail = !qError && allReservations?.find(r => r.id === detailId);
+  useEffect(() => {
+    if (detailId != null && !detail) {
+      setEditing(null);
+      setDetailId(null);
+    }
+  }, [detailId, detail]);
+  async function cancelReservation(id) {
+    const ok = await confirmDialog({title:'예약 취소',body:'예약을 취소할까요? 기존 내역은 유지됩니다.',danger:true});
+    if (!ok) return;
+    try {
+      await deleteResvMut.mutateAsync(id);
+      setDetailId(null);
+    } catch (err) {
+      await alertDialog({title:'예약 취소 실패',body:err.message,tone:'danger'});
+    }
+  }
 
   const activeCount    = (searched || []).filter(r => r.status === 'planned' || r.status === 'in_progress').length;
   const completedCount = (searched || []).filter(r => r.status === 'completed').length;
@@ -789,6 +812,12 @@ function ReservationsTab({ devices, request }) {
             <button type="button" className="corporate-view-option" aria-pressed={viewMode==='calendar'} onClick={()=>setViewPersist('calendar')}><Icon name="clock" size={16}/>캘린더</button>
           </div>
           <label className="corporate-reservation-search"><Icon name="search" size={16}/><input type="search" aria-label="예약 차량·사용자·주소 검색" placeholder="차량·사용자·주소 검색" value={query} onChange={e=>setQuery(e.target.value)}/></label>
+          <label className="corporate-reservation-usage">운행 용무
+            <select value={usageFilter} onChange={e=>setUsageFilter(e.target.value)}>
+              <option value="">전체</option>
+              {Object.entries(PURPOSE_LABEL).map(([value,label])=><option key={value} value={value}>{label}</option>)}
+            </select>
+          </label>
           {viewMode==='calendar' && <input className="corporate-reservation-month" type="month" aria-label="예약 조회 월" value={calYm} onChange={e=>setCalYm(e.target.value||calYm)}/>}
           <BusinessButton primary icon="plus" onClick={()=>setEditing('new')}>새 예약</BusinessButton>
         </div>
@@ -804,23 +833,48 @@ function ReservationsTab({ devices, request }) {
       {!error && viewMode==='list' && list && <section className="corporate-reservation-ledger">
         <div className="corporate-reservation-scroll" role="region" aria-label="차량 예약 목록 · 좌우 스크롤" tabIndex={0}>
           <table className="corporate-reservation-table"><thead><tr><th scope="col">상태</th><th scope="col">차량</th><th scope="col">사용자</th><th scope="col">시작 일시</th><th scope="col">종료 일시</th><th scope="col">목적·메모</th><th scope="col">관리</th></tr></thead>
-            <tbody>{list.map(r=><ReservationRow key={r.id} r={r} onEdit={()=>setEditing(r)} onDelete={async()=>{
-              const ok=await confirmDialog({title:'예약 취소',body:'예약을 취소할까요? 기존 내역은 유지됩니다.',danger:true});
-              if(!ok)return;
-              try{await deleteResvMut.mutateAsync(r.id);}catch(e){await alertDialog({title:'예약 취소 실패',body:e.message,tone:'danger'});}
-            }}/>)}</tbody>
+            <tbody>{list.map(r=><ReservationRow key={r.id} r={r} onDetail={()=>setDetailId(r.id)} onDelete={()=>cancelReservation(r.id)}/>)}</tbody>
           </table>
-          {!list.length&&<BusinessEmpty title={query?'검색 결과가 없습니다.':'예약이 없습니다.'}>{query?'검색어나 상태를 변경해 주세요.':'새 예약을 등록하거나 조회 상태를 변경해 주세요.'}</BusinessEmpty>}
+          {!list.length&&<BusinessEmpty title={searchTerm || usageFilter?'검색 결과가 없습니다.':'예약이 없습니다.'}>{searchTerm || usageFilter?'검색어, 운행 용무 또는 상태를 변경해 주세요.':'새 예약을 등록하거나 조회 상태를 변경해 주세요.'}</BusinessEmpty>}
         </div>
         <footer className="corporate-reservation-footer">{list.length}건</footer>
       </section>}
-      {!error && viewMode==='calendar' && <ReservationCalendar ym={calYm} list={list||[]} onDayClick={dateStr=>setEditing({new:dateStr})} onEventClick={r=>setEditing(r)}/>}
-      {editing && <ReservationDialog init={editing==='new'||editing?.new?null:editing} devices={devices} staff={staff} presetDate={editing?.new||null} onClose={()=>setEditing(null)} onSaved={()=>setEditing(null)}/>}
+      {!error && viewMode==='calendar' && <ReservationCalendar ym={calYm} list={list||[]} onDayClick={dateStr=>setEditing({new:dateStr})} onEventClick={r=>setDetailId(r.id)}/>}
+      {detail && <ReservationDetails booking={detail} vehicle={devices.find(d=>d.id===detail.vehicle_id)}
+        onClose={()=>setDetailId(null)} onEdit={()=>setEditing(detail)} onCancel={()=>cancelReservation(detail.id)} cancelling={deleteResvMut.isPending}/>}
+      {editing && (detailId==null || detail) && <ReservationDialog init={editing==='new'||editing?.new?null:editing} devices={devices} staff={staff} presetDate={editing?.new||null} onClose={()=>setEditing(null)} onSaved={()=>setEditing(null)}/>}
     </div>
   );
 }
 
-function ReservationRow({r,onEdit,onDelete}) {
+function ReservationDetails({booking,vehicle,onClose,onEdit,onCancel,cancelling}) {
+  const state = RESV_STATUS[booking.status] || RESV_STATUS.planned;
+  const facts = [
+    ['운전자', booking.driver_name || '미지정'],
+    ['운행기록부 용무', PURPOSE_LABEL[booking.report_purpose] || '미지정'],
+    ['시작 (KST)', kstDateTime(booking.starts_at)],
+    ['종료 (KST)', kstDateTime(booking.ends_at)],
+    ['예약 목적', booking.purpose || '미입력'],
+    ['목적지 주소', booking.destination_address || '미등록'],
+    ['메모', booking.note || '없음'],
+  ];
+  return <BusinessDrawer title="예약 상세" onClose={onClose}>
+    <div className="corporate-booking-vehicle">
+      <span className="report-model-photo" aria-hidden="true"><CarImage vehicleId={vehicle?.fleet_vehicle_id} version={vehicle?.car_image_url} model={vehicle?.car_model} compact/></span>
+      <div><strong>{booking.vehicle_name || booking.device_name || '차량'}</strong>
+        {booking.license_plate && <small>{booking.license_plate}</small>}</div>
+      <span className="corporate-reservation-badge" style={{color:state.color,background:state.bg}}>{state.label}</span>
+    </div>
+    <dl className="business-detail-facts corporate-booking-facts">{facts.map(([label,value])=>
+      <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+    <div className="business-detail-actions">
+      {booking.status!=='cancelled' && <BusinessButton disabled={cancelling} onClick={onCancel}>예약 취소</BusinessButton>}
+      <BusinessButton primary disabled={cancelling} onClick={onEdit}>예약 수정</BusinessButton>
+    </div>
+  </BusinessDrawer>;
+}
+
+function ReservationRow({r,onDetail,onDelete}) {
   const state=RESV_STATUS[r.status]||RESV_STATUS.planned;
   const untilStart=Math.round((Date.parse(r.starts_at)-Date.now())/60000),untilEnd=Math.round((Date.parse(r.ends_at)-Date.now())/60000);
   const imminent=r.status==='planned'&&untilStart>=0&&untilStart<=60;
@@ -830,7 +884,7 @@ function ReservationRow({r,onEdit,onDelete}) {
     <td><strong>{r.vehicle_name||r.device_name||'차량'}</strong>{r.license_plate&&<small>{r.license_plate}</small>}</td>
     <td>{r.driver_name||'미지정'}</td><td>{kstDateTime(r.starts_at)}</td><td>{kstDateTime(r.ends_at)}</td>
     <td><span>{r.purpose||'—'}</span>{r.destination_address&&<small>{r.destination_address}</small>}{r.note&&<small>{r.note}</small>}</td>
-    <td><div className="corporate-reservation-row-actions"><BusinessButton onClick={onEdit} aria-label={`예약 ${r.id} 상세·수정`}>상세·수정</BusinessButton>{r.status!=='cancelled'&&<BusinessButton onClick={onDelete} aria-label={`예약 ${r.id} 취소`}>취소</BusinessButton>}</div></td>
+    <td><div className="corporate-reservation-row-actions"><BusinessButton onClick={onDetail} aria-label={`예약 ${r.id} 상세`} aria-haspopup="dialog">상세</BusinessButton>{r.status!=='cancelled'&&<BusinessButton onClick={onDelete} aria-label={`예약 ${r.id} 취소`}>취소</BusinessButton>}</div></td>
   </tr>;
 }
 
@@ -951,7 +1005,7 @@ function ReservationCalendar({ ym, list, onDayClick, onEventClick }) {
           return kst.startsWith(openDay) ? kst.slice(11) : kst;
         });
         return <li key={r.id}><button type="button" className="corporate-calendar-booking" aria-haspopup="dialog" onClick={event => showBooking(event, r)}>
-          <span className="business-sr-only">예약 {r.id} 상세·수정</span>
+          <span className="business-sr-only">예약 {r.id} 상세</span>
           <strong>{times.join(' ~ ')}</strong>
           <span className="corporate-reservation-badge" style={{ color: state.color, background: state.bg }}>{state.label}</span>
           <span className="corporate-calendar-booking-vehicle">{vehicleLabel}</span>
