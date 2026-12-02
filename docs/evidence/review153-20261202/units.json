@@ -1,0 +1,22 @@
+{
+  "gps-tracker-api.service": {
+    "same_pid_and_activation": true,
+    "active": true
+  },
+  "gps-tracker-api-dev.service": {
+    "same_pid_and_activation": true,
+    "active": true
+  },
+  "gps-tracker.service": {
+    "same_pid_and_activation": true,
+    "active": true
+  },
+  "nginx.service": {
+    "same_pid_and_activation": true,
+    "active": true
+  },
+  "postgresql@14-main.service": {
+    "same_pid_and_activation": true,
+    "active": true
+  }
+}

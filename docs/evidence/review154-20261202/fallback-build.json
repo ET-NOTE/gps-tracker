@@ -1,0 +1,11 @@
+{
+  "source": "b4608a9d806ad62c762b6a76fddf2509b159e7fd",
+  "migration": "gps-tracker-api/migrations/0135_fleet_reservation_destination_address.sql",
+  "migration_sha384": "2d2d2319c27c68a16988a8ae997617334ee4b2625545204aa3411924c753f14dce9ca5e435bfa3a4684e6af4931bd439",
+  "patch": "fallback-audit.patch",
+  "resulting_rust_source_sha256": "c7e7e5240cebdb986e8bcc4ff1f75e619855134135aec1dad7a0f97487963ce9",
+  "image": "gps-build:rust1.88-node22.22.2",
+  "GPS_RELEASE": "review152-20261202-r1",
+  "command": "cargo build --locked --release",
+  "binary_sha256": "8e652f5b638848bfde4465a381193f3bdd1d41be38c67063854899532139f4eb"
+}

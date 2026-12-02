@@ -1,0 +1,12 @@
+{
+  "real_vehicle_count": 2,
+  "real_rendered_vehicle_rows": 2,
+  "fixture": {
+    "stock": "K5",
+    "private": "blob",
+    "unknown": "placeholder",
+    "detail_credit": "credits.html#k5",
+    "model_picker": "기아 K8",
+    "writes": 0
+  }
+}

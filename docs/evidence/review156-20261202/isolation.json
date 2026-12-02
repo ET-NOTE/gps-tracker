@@ -1,0 +1,32 @@
+{
+  "baseline": "3420e02d25048da41959556d5582657b83451db91d96c0979b2430d409d968ce",
+  "migration_transaction": {
+    "before": {
+      "count": 116,
+      "latest": 135,
+      "digest": "3420e02d25048da41959556d5582657b83451db91d96c0979b2430d409d968ce"
+    },
+    "after": {
+      "count": 117,
+      "latest": 135,
+      "digest": "ab5cd905dad9567a3b067fb606007fd7330148c714b60dac49fad52c474f47bc"
+    },
+    "original_columns_verified": true,
+    "existing_rows": {
+      "vehicle_reservations": 1,
+      "trip_annotations": 0
+    },
+    "new_links_empty": true,
+    "owner": "gps_tracker_app"
+  },
+  "duplicate_apply_refused": true,
+  "old_booking_unchanged": true,
+  "sparse": "ab5cd905dad9567a3b067fb606007fd7330148c714b60dac49fad52c474f47bc",
+  "purpose_address_and_usage_survived_fallback_and_forward": true,
+  "complete_dev": "ba26550e39eb5f3e3eb2007530d78a27c857bf5e3f3d9da25ba8a295c00386bc",
+  "dev_missing_versions_applied": 18,
+  "role_checks_distinguish_both_135_ledgers": true,
+  "network": "none",
+  "container_removed": true,
+  "neighbor_containers_unchanged": true
+}

@@ -1,0 +1,31 @@
+{
+  "baseline": "ab5cd905dad9567a3b067fb606007fd7330148c714b60dac49fad52c474f47bc",
+  "migration_transaction": {
+    "before": {
+      "count": 117,
+      "latest": 135,
+      "digest": "ab5cd905dad9567a3b067fb606007fd7330148c714b60dac49fad52c474f47bc"
+    },
+    "after": {
+      "count": 118,
+      "latest": 135,
+      "digest": "9a4c4b609be5360147e5093f62ec8cecc3ab5b21af9be42901d4d2aa9f78d365"
+    },
+    "existing_reservations": 1,
+    "original_columns_verified": true,
+    "policies_enabled": 0,
+    "existing_approval_requests": 0,
+    "owner": "gps_tracker_app"
+  },
+  "duplicate_apply_refused": true,
+  "old_booking_unchanged": true,
+  "sparse": "9a4c4b609be5360147e5093f62ec8cecc3ab5b21af9be42901d4d2aa9f78d365",
+  "approval_and_history_survived_fallback_and_forward": true,
+  "fallback_refused_guarded_booking_changes": true,
+  "complete_dev": "ba26550e39eb5f3e3eb2007530d78a27c857bf5e3f3d9da25ba8a295c00386bc",
+  "dev_missing_versions_applied": 17,
+  "role_checks_distinguish_both_135_ledgers": true,
+  "network": "none",
+  "container_removed": true,
+  "neighbor_containers_unchanged": true
+}

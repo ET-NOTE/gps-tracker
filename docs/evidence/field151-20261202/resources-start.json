@@ -1,0 +1,14 @@
+{
+  "at": "2026-12-02T10:41:56+09:00",
+  "cpu_count": 6,
+  "load_1m_5m_15m": [
+    0.38,
+    0.26,
+    0.31
+  ],
+  "mem_total_mib": 2967,
+  "mem_available_mib": 583,
+  "swap_used_mib": 613,
+  "root_available_mib": 5879,
+  "root_used_percent": 87
+}

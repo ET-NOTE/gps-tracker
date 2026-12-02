@@ -1,0 +1,22 @@
+{
+  "gps-tracker-api.service": {
+    "active": true,
+    "same_process_and_activation": false
+  },
+  "gps-tracker-api-dev.service": {
+    "active": true,
+    "same_process_and_activation": true
+  },
+  "gps-tracker.service": {
+    "active": true,
+    "same_process_and_activation": true
+  },
+  "nginx.service": {
+    "active": true,
+    "same_process_and_activation": true
+  },
+  "postgresql@14-main.service": {
+    "active": true,
+    "same_process_and_activation": true
+  }
+}

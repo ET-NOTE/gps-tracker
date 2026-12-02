@@ -1,0 +1,36 @@
+{
+  "start": "2026-12-02T10:41:56+09:00",
+  "as_of": "2026-12-02 10:51:33.93238+09",
+  "devices": [
+    {
+      "id": 3005,
+      "display_name": "sss",
+      "sim_last4": "3482",
+      "blocked": true,
+      "collection_paused": false,
+      "last_seen_at": null,
+      "last_fix_at": null
+    },
+    {
+      "id": 3163,
+      "display_name": "단말-520211",
+      "sim_last4": "0211",
+      "blocked": false,
+      "collection_paused": false,
+      "last_seen_at": "2026-12-02 10:51:28.691893+09",
+      "last_fix_at": "2026-11-13 12:28:14.90222+09"
+    }
+  ],
+  "received": [
+    {
+      "id": 3163,
+      "reports": 7,
+      "fixes": 0,
+      "max_sat": 0,
+      "first": "2026-12-02 10:45:20.564029+09",
+      "last": "2026-12-02 10:51:28.695782+09"
+    }
+  ],
+  "latest_antenna_status": "OK",
+  "latest_report_firmware": "idf-caltest/https-pilot-1c8e6928e2"
+}

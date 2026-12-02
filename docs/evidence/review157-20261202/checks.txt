@@ -1,0 +1,27 @@
+    Finished `dev` profile [unoptimized] target(s) in 10.51s
+    Finished `test` profile [unoptimized] target(s) in 9.55s
+test result: ok. 126 passed; 0 failed; 9 ignored; 0 measured; 0 filtered out; finished in 2.42s
+    Finished `release` profile [optimized] target(s) in 1m 38s
+# tests 470
+# pass 470
+# fail 0
+# skipped 0
+✓ built in 3.00s
+test_reservation_web_and_fallback_use_the_sparse_ledger (test_team_review_deploy.ReleaseSwitchTest.test_reservation_web_and_fallback_use_the_sparse_ledger) ... ok
+test_restores_old_web_and_api_on_public_check_failure (test_team_review_deploy.ReleaseSwitchTest.test_restores_old_web_and_api_on_public_check_failure) ... ok
+test_switches_to_verified_release (test_team_review_deploy.ReleaseSwitchTest.test_switches_to_verified_release) ... ok
+test_web_only_switch_and_rollback_keep_api_running (test_team_review_deploy.ReleaseSwitchTest.test_web_only_switch_and_rollback_keep_api_running) ... ok
+test_switch_and_recovery (test_review154_deploy.AddressSwitchTest.test_switch_and_recovery) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.023s
+
+OK
+{
+  "routes": 332,
+  "ledger_routes": 80,
+  "manifest_sha256": "312fa40e8f8d50e8eec95cee035f6eb2e5724588fc5a2346368b90018f8c208e"
+}
+PASS rejected: new location route
+PASS rejected: dynamic registration
+PASS rejected: service registration

@@ -1,0 +1,23 @@
+{
+  "login": 200,
+  "vehicles_count": 2,
+  "reservations_read": 200,
+  "xlsx": {
+    "status": 200,
+    "month": "2026-11",
+    "bytes": 10015,
+    "sha256": "99270e4ad40f802063db56ace06c7293a2812089c6cc394ee89d6222215fb355",
+    "sheets": 2,
+    "zip_integrity": true
+  },
+  "dismissed_onboarding": true,
+  "calendar_cells": 42,
+  "calendar_access": "authenticated production page",
+  "calendar_capture": true,
+  "calendar_overflow_controls": 0,
+  "browser_local_fixture": {
+    "records": 3,
+    "listed": 3,
+    "stored_on_server": false
+  }
+}

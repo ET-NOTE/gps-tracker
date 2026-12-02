@@ -1,0 +1,8 @@
+--- a/gps-tracker-api/src/routes/fleet_reservations.rs
++++ b/gps-tracker-api/src/routes/fleet_reservations.rs
+@@ -197 +197 @@
+-    sqlx::query("INSERT INTO fleet_vehicle_audit(owner_id,vehicle_id,action,before_value,after_value) VALUES($1,$2,'reservation',$3,$4)").bind(owner).bind(input.vehicle_id).bind(before).bind(&row).execute(&mut *tx).await?;
++    sqlx::query("INSERT INTO fleet_vehicle_audit(owner_id,vehicle_id,action,before_value,after_value) VALUES($1,$2,'reservation',$3::jsonb - 'destination_address',$4::jsonb - 'destination_address')").bind(owner).bind(input.vehicle_id).bind(before).bind(&row).execute(&mut *tx).await?;
+@@ -225 +225 @@
+-    sqlx::query("INSERT INTO fleet_vehicle_audit(owner_id,vehicle_id,action,before_value,after_value) VALUES($1,$2,'reservation_cancel',$3,jsonb_build_object('reservation_id',$4::bigint))")
++    sqlx::query("INSERT INTO fleet_vehicle_audit(owner_id,vehicle_id,action,before_value,after_value) VALUES($1,$2,'reservation_cancel',$3::jsonb - 'destination_address',jsonb_build_object('reservation_id',$4::bigint))")

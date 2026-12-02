@@ -1,0 +1,27 @@
+{
+  "baseline": "68890bce05837d65c26ffb342b847c555276891cf8e4a4948cb982372735a932",
+  "migration_transaction": {
+    "before": {
+      "count": 115,
+      "latest": 115,
+      "digest": "68890bce05837d65c26ffb342b847c555276891cf8e4a4948cb982372735a932"
+    },
+    "after": {
+      "count": 116,
+      "latest": 135,
+      "digest": "3420e02d25048da41959556d5582657b83451db91d96c0979b2430d409d968ce"
+    },
+    "existing_reservations": 1,
+    "original_columns_verified": true
+  },
+  "duplicate_apply_refused": true,
+  "old_booking_unchanged": true,
+  "sparse": "3420e02d25048da41959556d5582657b83451db91d96c0979b2430d409d968ce",
+  "address_survived_fallback_and_forward": true,
+  "complete_dev": "ba26550e39eb5f3e3eb2007530d78a27c857bf5e3f3d9da25ba8a295c00386bc",
+  "dev_missing_versions_applied": 19,
+  "role_checks_distinguish_both_135_ledgers": true,
+  "network": "none",
+  "container_removed": true,
+  "neighbor_containers_unchanged": true
+}

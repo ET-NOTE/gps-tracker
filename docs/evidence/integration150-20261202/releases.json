@@ -1,0 +1,63 @@
+{
+  "production": {
+    "web": {
+      "release": "review148-20261119-r1",
+      "api_release": "review148-20261119-r1",
+      "schema": 115,
+      "purpose": "team review",
+      "source_commit": "a0e945d91de633cc82d927161edebbd783ab1ef5",
+      "feature_activation": false
+    },
+    "health": {
+      "db": true,
+      "environment": "production",
+      "ok": true,
+      "release": "review148-20261119-r1",
+      "service": "gps-tracker-api"
+    }
+  },
+  "development": {
+    "web": {
+      "release": "dev-web-20261127-trip-photo",
+      "target": "dev",
+      "source_commit": "147460a",
+      "dirty": false,
+      "api_release": "dev-20261126-reservation-address",
+      "schema": 135,
+      "vite_base": "/"
+    },
+    "health": {
+      "db": true,
+      "environment": "development",
+      "ok": true,
+      "release": "dev-20261126-reservation-address",
+      "service": "gps-tracker-api"
+    }
+  },
+  "common_base": "412ab43817b76a8219d590aa1c389a8faeca756f",
+  "deployed_dev_commits_since_base": 89,
+  "reviewed_product_diff": "388 files changed, 36673 insertions(+), 2651 deletions(-)",
+  "selected_commit": "b07190bf25c4295def3c7fda6d840cd2873c6ebf",
+  "migrations_deferred": [
+    "gps-tracker-api/migrations/0116_fleet_reservation_approval.sql",
+    "gps-tracker-api/migrations/0117_fleet_permission_groups.sql",
+    "gps-tracker-api/migrations/0118_fleet_trip_purposes.sql",
+    "gps-tracker-api/migrations/0119_fleet_maintenance_history.sql",
+    "gps-tracker-api/migrations/0120_fleet_notification_policy.sql",
+    "gps-tracker-api/migrations/0121_fleet_booking_hours.sql",
+    "gps-tracker-api/migrations/0122_rental_workflow.sql",
+    "gps-tracker-api/migrations/0123_rental_fleet_work.sql",
+    "gps-tracker-api/migrations/0124_rental_office.sql",
+    "gps-tracker-api/migrations/0125_rental_team.sql",
+    "gps-tracker-api/migrations/0126_cargo_workspace.sql",
+    "gps-tracker-api/migrations/0127_cargo_team.sql",
+    "gps-tracker-api/migrations/0128_account_services.sql",
+    "gps-tracker-api/migrations/0129_fleet_vehicle_groups.sql",
+    "gps-tracker-api/migrations/0130_rental_contract_events.sql",
+    "gps-tracker-api/migrations/0131_rental_vehicle_assets.sql",
+    "gps-tracker-api/migrations/0132_rental_agreed_prices.sql",
+    "gps-tracker-api/migrations/0133_rental_office_deletions.sql",
+    "gps-tracker-api/migrations/0134_fleet_operating_policy.sql",
+    "gps-tracker-api/migrations/0135_fleet_reservation_destination_address.sql"
+  ]
+}

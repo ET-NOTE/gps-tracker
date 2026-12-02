@@ -1,0 +1,32 @@
+{
+  "dev_executable_sha256": "fdb9a7bd6327d7cb7368a94276e3594fb74d9f99b1d344615d44b90944e17615",
+  "isolated_health": {
+    "db": true,
+    "environment": "test",
+    "ok": true,
+    "release": "dev-20261126-reservation-address",
+    "service": "gps-tracker-api"
+  },
+  "sample_day": "2026-11-13",
+  "radius_m": 50,
+  "position_count": 112,
+  "expected_microseconds": {
+    "previous_outside_at": 0,
+    "first_inside_at": 52136771,
+    "last_inside_at": 219878292,
+    "outside_at": 308296526
+  },
+  "api_microseconds": {
+    "previous_outside_at": 0,
+    "first_inside_at": 52136771,
+    "last_inside_at": 219878292,
+    "outside_at": 308296526
+  },
+  "observed_seconds": 168,
+  "start_kind": "transition",
+  "end_reason": "exit",
+  "owner_visit_count": 1,
+  "other_owner_visit_count": 0,
+  "schema": 135,
+  "isolated_container_removed": true
+}

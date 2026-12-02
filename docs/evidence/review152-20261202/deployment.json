@@ -1,0 +1,16 @@
+{
+  "started": "2026-12-02T02:01:58.222283+00:00",
+  "verified": "2026-12-02T02:02:03.375869+00:00",
+  "health": {
+    "db": true,
+    "environment": "production",
+    "ok": true,
+    "release": "review152-20261202-r1",
+    "service": "gps-tracker-api"
+  },
+  "public_files_verified": 23,
+  "migrations_verified": 115,
+  "api_sha256": "9c82a98ae52a4d67fd6e2f3da345ed2b9e120ad93e538bad0df59775e6f93f7f",
+  "previous_web": "/home/mmm/releases/review148-20261119-r1/web",
+  "backup": "/home/mmm/backups/review152-20261202-r1"
+}

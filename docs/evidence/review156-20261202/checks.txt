@@ -1,0 +1,31 @@
+Build host: etcom-hub. Candidate: 1b6fa3e, GPS_RELEASE=review156-20261202-r1.
+Rust: cargo fmt --check, cargo clippy --locked --all-targets -- -D warnings, cargo test --locked, cargo build --locked --release.
+Web: npm ci, npm test, npm run build.
+
+Finished `dev` profile [unoptimized] target(s) in 10.44s
+    Finished `test` profile [unoptimized] target(s) in 9.45s
+test result: ok. 123 passed; 0 failed; 9 ignored; 0 measured; 0 filtered out; finished in 2.48s
+    Finished `release` profile [optimized] target(s) in 1m 37s
+# tests 469
+# pass 469
+# fail 0
+# skipped 0
+✓ built in 3.01s
+test_switch_and_recovery (test_review154_deploy.AddressSwitchTest.test_switch_and_recovery) ... ok
+test_reservation_web_and_fallback_use_the_sparse_ledger (test_team_review_deploy.ReleaseSwitchTest.test_reservation_web_and_fallback_use_the_sparse_ledger) ... ok
+test_restores_old_web_and_api_on_public_check_failure (test_team_review_deploy.ReleaseSwitchTest.test_restores_old_web_and_api_on_public_check_failure) ... ok
+test_switches_to_verified_release (test_team_review_deploy.ReleaseSwitchTest.test_switches_to_verified_release) ... ok
+test_web_only_switch_and_rollback_keep_api_running (test_team_review_deploy.ReleaseSwitchTest.test_web_only_switch_and_rollback_keep_api_running) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.018s
+
+OK
+{
+  "routes": 328,
+  "ledger_routes": 80,
+  "manifest_sha256": "fcede46006340be2803bb854586f1665ddaa9e1eb85c78b0ce9930c0dd53d392"
+}
+PASS rejected: new location route
+PASS rejected: dynamic registration
+PASS rejected: service registration
